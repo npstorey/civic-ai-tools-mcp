@@ -1,0 +1,30 @@
+{
+  "name": "civic-ai-tools-mcp-spike",
+  "version": "0.0.0-spike.0",
+  "private": false,
+  "description": "P0 spike: a throwaway prototype of the one-MCP server's four tools. Not the product.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "civic-ai-tools-mcp-spike": "dist/server.js"
+  },
+  "files": [
+    "dist",
+    "inventory"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/server": "2.6.0",
+    "@typedstandards/civic-typed-router": "0.13.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "7.1.2"
+  }
+}

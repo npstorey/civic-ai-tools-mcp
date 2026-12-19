@@ -1,0 +1,223 @@
+# M3a run at 2026-12-19T20:12:25.478Z (node v24.22.1); approval bound 60 s
+
+=== Case 1: 2026-07-28 client, declares elicitation, accepts "allow this source" ===
+client era: modern; client declares elicitation: true; elapsed 549 ms
+wire (prototype stdio, tools/list and initialized notification omitted):
+  client->server request#0 tools/call name=load_source
+  server->client response#0 resultType=input_required inputRequests={"approve":{"method":"elicitation/create","mode":"form"}}
+  client->server request#1 tools/call name=load_source inputResponses={"approve":{"action":"accept","content":{"decision":"allow-source"}}} requestState=<present>
+  server->client response#1 resultType=complete content="Loaded data_cityofnewyork_us (NYC Open Data Portal). Its tools are now…"
+outcome text: Loaded data_cityofnewyork_us (NYC Open Data Portal). Its tools are now callable through call_tool, by the full names listed below.
+recording transport (stub Socrata server) outbound requests: 5 [initialize, notifications/initialized, -, tools/list, prompts/get]  expected: > 0 after the accept, 0 before
+prototype stderr:
+  startup inventory=civic@2026-12-10.2 hash=46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934 router=0.13.1 server=http://127.0.0.1:59163 serverMark=NOT the release default allow=- requireInteraction=false approvalMs=60000 node=v24.22.1
+  connection-instance conn=1
+  tool conn=1 tool=load_source argBytes=33 era=modern elicitation=true round=first
+  approval-asked conn=1 alias=data_cityofnewyork_us era=modern path=input_required
+  tool conn=1 tool=load_source argBytes=33 era=modern elicitation=true round=retry
+  approval-answer conn=1 alias=data_cityofnewyork_us action=accept choice=allow-source late=false state=verified
+  upstream-http n=1 at=2026-12-19T20:12:26.016Z method=POST rpc=initialize status=200 ms=19
+  upstream-http n=2 at=2026-12-19T20:12:26.022Z method=POST rpc=notifications/initialized status=202 ms=2
+  upstream-http n=3 at=2026-12-19T20:12:26.025Z method=GET rpc=- status=405 ms=2
+  upstream-http n=4 at=2026-12-19T20:12:26.025Z method=POST rpc=tools/list status=200 ms=2
+  upstream-connected protocol=2025-11-25 serverInfo={"name":"socrata-mcp-server","version":"0.9.2"} capabilities=["experimental","logging","prompts","resources","tools"] tools=["get_data","search","fetch"] pinCheck={"ok":true,"pin":0} handshakeMs=44 toolsListMs=4
+  upstream-http n=5 at=2026-12-19T20:12:26.030Z method=POST rpc=prompts/get status=200 ms=1
+  upstream-guidance prompt=skill-guidance messages=1 bytes=26858 guidanceMs=3
+  load-done conn=1 alias=data_cityofnewyork_us resultBytes=32004 ms=54
+
+=== Case 2: 2025-era client, declares elicitation, accepts "allow this source" ===
+client era: legacy; client declares elicitation: true; elapsed 279 ms
+wire (prototype stdio, tools/list and initialized notification omitted):
+  client->server request#0 initialize protocolVersion=2025-11-25 capabilities={"elicitation":{"form":{}}}
+  server->client response#0 protocolVersion=2025-11-25
+  client->server request#1 tools/call name=load_source
+  server->client request#0 elicitation/create mode=form message="The AI has asked to use NYC Open Data Portal. Nothing has been sent to it yet.\nIf you allow it, the AI's queries go to the Socrata MCP server at 127.0.0.1:59167, which sends them on to data.cityofnewyork.us.\nThe question waits up to a minute for your answer." schema={"type":"object","properties":{"decision":{"type":"string","title":"Your choice","oneOf":[{"const":"allow-source","title":"Allow NYC Open Data Portal"},{"const":"allow-server","title":"Allow every source on this server"},{"const":"deny","title":"Do not allow"}]}},"required":["decision"]}
+  client->server response#0 action=accept content={"decision":"allow-source"}
+  server->client response#1 content="Loaded data_cityofnewyork_us (NYC Open Data Portal). Its tools are now…"
+outcome text: Loaded data_cityofnewyork_us (NYC Open Data Portal). Its tools are now callable through call_tool, by the full names listed below.
+recording transport (stub Socrata server) outbound requests: 5 [initialize, notifications/initialized, -, tools/list, prompts/get]  expected: > 0 after the accept, 0 before
+prototype stderr:
+  startup inventory=civic@2026-12-10.2 hash=46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934 router=0.13.1 server=http://127.0.0.1:59167 serverMark=NOT the release default allow=- requireInteraction=false approvalMs=60000 node=v24.22.1
+  connection-instance conn=1
+  tool conn=1 tool=load_source argBytes=33 era=legacy elicitation=true round=first
+  approval-asked conn=1 alias=data_cityofnewyork_us era=legacy path=input_required
+  tool conn=1 tool=load_source argBytes=33 era=legacy elicitation=true round=retry
+  approval-answer conn=1 alias=data_cityofnewyork_us action=accept choice=allow-source late=false state=verified
+  upstream-http n=1 at=2026-12-19T20:12:26.333Z method=POST rpc=initialize status=200 ms=13
+  upstream-http n=2 at=2026-12-19T20:12:26.338Z method=POST rpc=notifications/initialized status=202 ms=2
+  upstream-http n=3 at=2026-12-19T20:12:26.341Z method=GET rpc=- status=405 ms=2
+  upstream-http n=4 at=2026-12-19T20:12:26.341Z method=POST rpc=tools/list status=200 ms=2
+  upstream-connected protocol=2025-11-25 serverInfo={"name":"socrata-mcp-server","version":"0.9.2"} capabilities=["experimental","logging","prompts","resources","tools"] tools=["get_data","search","fetch"] pinCheck={"ok":true,"pin":0} handshakeMs=40 toolsListMs=4
+  upstream-http n=5 at=2026-12-19T20:12:26.346Z method=POST rpc=prompts/get status=200 ms=1
+  upstream-guidance prompt=skill-guidance messages=1 bytes=26858 guidanceMs=3
+  load-done conn=1 alias=data_cityofnewyork_us resultBytes=32004 ms=49
+
+=== Case 3: 2026-07-28 client, declares no elicitation ===
+client era: modern; client declares elicitation: false; elapsed 432 ms
+wire (prototype stdio, tools/list and initialized notification omitted):
+  client->server request#0 tools/call name=load_source
+  server->client response#0 resultType=complete content="data_cityofnewyork_us was not loaded, and nothing was sent to it: this…"
+outcome text: data_cityofnewyork_us was not loaded, and nothing was sent to it: this client cannot show an approval form, and the person's configuration does not allow this source. To allow it, the person adds one of these arguments to this server's entry in their MCP configuration and restarts the client: "--allow data_cityofnewyork_us" (this source only) or "--allow server:socrata" (every source on the Socrat
+recording transport (stub Socrata server) outbound requests: 0  expected: 0
+prototype stderr:
+  startup inventory=civic@2026-12-10.2 hash=46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934 router=0.13.1 server=http://127.0.0.1:59171 serverMark=NOT the release default allow=- requireInteraction=false approvalMs=60000 node=v24.22.1
+  connection-instance conn=1
+  tool conn=1 tool=load_source argBytes=33 era=modern elicitation=false round=first
+  approval-unavailable conn=1 alias=data_cityofnewyork_us reason=client declares no elicitation
+
+=== Case 3b: 2025-era client, declares no elicitation ===
+client era: legacy; client declares elicitation: false; elapsed 209 ms
+wire (prototype stdio, tools/list and initialized notification omitted):
+  client->server request#0 initialize protocolVersion=2025-11-25 capabilities={}
+  server->client response#0 protocolVersion=2025-11-25
+  client->server request#1 tools/call name=load_source
+  server->client response#1 content="data_cityofnewyork_us was not loaded, and nothing was sent to it: this…"
+outcome text: data_cityofnewyork_us was not loaded, and nothing was sent to it: this client cannot show an approval form, and the person's configuration does not allow this source. To allow it, the person adds one of these arguments to this server's entry in their MCP configuration and restarts the client: "--allow data_cityofnewyork_us" (this source only) or "--allow server:socrata" (every source on the Socrat
+recording transport (stub Socrata server) outbound requests: 0  expected: 0
+prototype stderr:
+  startup inventory=civic@2026-12-10.2 hash=46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934 router=0.13.1 server=http://127.0.0.1:59172 serverMark=NOT the release default allow=- requireInteraction=false approvalMs=60000 node=v24.22.1
+  connection-instance conn=1
+  tool conn=1 tool=load_source argBytes=33 era=legacy elicitation=false round=first
+  approval-unavailable conn=1 alias=data_cityofnewyork_us reason=client declares no elicitation
+
+=== Case 4a: 2026-07-28 client, declines ===
+client era: modern; client declares elicitation: true; elapsed 416 ms
+wire (prototype stdio, tools/list and initialized notification omitted):
+  client->server request#0 tools/call name=load_source
+  server->client response#0 resultType=input_required inputRequests={"approve":{"method":"elicitation/create","mode":"form"}}
+  client->server request#1 tools/call name=load_source inputResponses={"approve":{"action":"decline"}} requestState=<present>
+  server->client response#1 resultType=complete content="data_cityofnewyork_us is unavailable for this question, so nothing was…"
+outcome text: data_cityofnewyork_us is unavailable for this question, so nothing was loaded. Do not call load_source for it again. In your answer, say what could not be checked without it.
+recording transport (stub Socrata server) outbound requests: 0  expected: 0
+prototype stderr:
+  startup inventory=civic@2026-12-10.2 hash=46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934 router=0.13.1 server=http://127.0.0.1:59173 serverMark=NOT the release default allow=- requireInteraction=false approvalMs=60000 node=v24.22.1
+  connection-instance conn=1
+  tool conn=1 tool=load_source argBytes=33 era=modern elicitation=true round=first
+  approval-asked conn=1 alias=data_cityofnewyork_us era=modern path=input_required
+  tool conn=1 tool=load_source argBytes=33 era=modern elicitation=true round=retry
+  approval-answer conn=1 alias=data_cityofnewyork_us action=decline choice=- late=false state=verified
+
+=== Case 4a2: 2026-07-28 client, accepts with "Do not allow" ===
+client era: modern; client declares elicitation: true; elapsed 413 ms
+wire (prototype stdio, tools/list and initialized notification omitted):
+  client->server request#0 tools/call name=load_source
+  server->client response#0 resultType=input_required inputRequests={"approve":{"method":"elicitation/create","mode":"form"}}
+  client->server request#1 tools/call name=load_source inputResponses={"approve":{"action":"accept","content":{"decision":"deny"}}} requestState=<present>
+  server->client response#1 resultType=complete content="data_cityofnewyork_us is unavailable for this question, so nothing was…"
+outcome text: data_cityofnewyork_us is unavailable for this question, so nothing was loaded. Do not call load_source for it again. In your answer, say what could not be checked without it.
+recording transport (stub Socrata server) outbound requests: 0  expected: 0
+prototype stderr:
+  startup inventory=civic@2026-12-10.2 hash=46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934 router=0.13.1 server=http://127.0.0.1:59174 serverMark=NOT the release default allow=- requireInteraction=false approvalMs=60000 node=v24.22.1
+  connection-instance conn=1
+  tool conn=1 tool=load_source argBytes=33 era=modern elicitation=true round=first
+  approval-asked conn=1 alias=data_cityofnewyork_us era=modern path=input_required
+  tool conn=1 tool=load_source argBytes=33 era=modern elicitation=true round=retry
+  approval-answer conn=1 alias=data_cityofnewyork_us action=accept choice=deny late=false state=verified
+
+=== Case 4b: 2026-07-28 client, cancels ===
+client era: modern; client declares elicitation: true; elapsed 421 ms
+wire (prototype stdio, tools/list and initialized notification omitted):
+  client->server request#0 tools/call name=load_source
+  server->client response#0 resultType=input_required inputRequests={"approve":{"method":"elicitation/create","mode":"form"}}
+  client->server request#1 tools/call name=load_source inputResponses={"approve":{"action":"cancel"}} requestState=<present>
+  server->client response#1 resultType=complete content="data_cityofnewyork_us is unavailable for this question, because no ans…"
+outcome text: data_cityofnewyork_us is unavailable for this question, because no answer about it arrived in time or the reader could not be asked. Do not call load_source for it again. In your answer, say what could not be checked without it.
+recording transport (stub Socrata server) outbound requests: 0  expected: 0
+prototype stderr:
+  startup inventory=civic@2026-12-10.2 hash=46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934 router=0.13.1 server=http://127.0.0.1:59175 serverMark=NOT the release default allow=- requireInteraction=false approvalMs=60000 node=v24.22.1
+  connection-instance conn=1
+  tool conn=1 tool=load_source argBytes=33 era=modern elicitation=true round=first
+  approval-asked conn=1 alias=data_cityofnewyork_us era=modern path=input_required
+  tool conn=1 tool=load_source argBytes=33 era=modern elicitation=true round=retry
+  approval-answer conn=1 alias=data_cityofnewyork_us action=cancel choice=- late=false state=verified
+
+=== Case 4b2: 2025-era client, declines ===
+client era: legacy; client declares elicitation: true; elapsed 210 ms
+wire (prototype stdio, tools/list and initialized notification omitted):
+  client->server request#0 initialize protocolVersion=2025-11-25 capabilities={"elicitation":{"form":{}}}
+  server->client response#0 protocolVersion=2025-11-25
+  client->server request#1 tools/call name=load_source
+  server->client request#0 elicitation/create mode=form message="The AI has asked to use NYC Open Data Portal. Nothing has been sent to it yet.\nIf you allow it, the AI's queries go to the Socrata MCP server at 127.0.0.1:59176, which sends them on to data.cityofnewyork.us.\nThe question waits up to a minute for your answer." schema={"type":"object","properties":{"decision":{"type":"string","title":"Your choice","oneOf":[{"const":"allow-source","title":"Allow NYC Open Data Portal"},{"const":"allow-server","title":"Allow every source on this server"},{"const":"deny","title":"Do not allow"}]}},"required":["decision"]}
+  client->server response#0 action=decline content=undefined
+  server->client response#1 content="data_cityofnewyork_us is unavailable for this question, so nothing was…"
+outcome text: data_cityofnewyork_us is unavailable for this question, so nothing was loaded. Do not call load_source for it again. In your answer, say what could not be checked without it.
+recording transport (stub Socrata server) outbound requests: 0  expected: 0
+prototype stderr:
+  startup inventory=civic@2026-12-10.2 hash=46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934 router=0.13.1 server=http://127.0.0.1:59176 serverMark=NOT the release default allow=- requireInteraction=false approvalMs=60000 node=v24.22.1
+  connection-instance conn=1
+  tool conn=1 tool=load_source argBytes=33 era=legacy elicitation=true round=first
+  approval-asked conn=1 alias=data_cityofnewyork_us era=legacy path=input_required
+  tool conn=1 tool=load_source argBytes=33 era=legacy elicitation=true round=retry
+  approval-answer conn=1 alias=data_cityofnewyork_us action=decline choice=- late=false state=verified
+
+=== Case 4c: 2026-07-28 client, answers "allow" only after 61 s ===
+client era: modern; client declares elicitation: true; elapsed 61436 ms
+wire (prototype stdio, tools/list and initialized notification omitted):
+  client->server request#0 tools/call name=load_source
+  server->client response#0 resultType=input_required inputRequests={"approve":{"method":"elicitation/create","mode":"form"}}
+  client->server request#1 tools/call name=load_source inputResponses={"approve":{"action":"accept","content":{"decision":"allow-source"}}} requestState=<present>
+  server->client response#1 resultType=complete content="data_cityofnewyork_us is unavailable for this question, because no ans…"
+outcome text: data_cityofnewyork_us is unavailable for this question, because no answer about it arrived in time or the reader could not be asked. Do not call load_source for it again. In your answer, say what could not be checked without it.
+recording transport (stub Socrata server) outbound requests: 0  expected: 0
+prototype stderr:
+  startup inventory=civic@2026-12-10.2 hash=46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934 router=0.13.1 server=http://127.0.0.1:59178 serverMark=NOT the release default allow=- requireInteraction=false approvalMs=60000 node=v24.22.1
+  connection-instance conn=1
+  tool conn=1 tool=load_source argBytes=33 era=modern elicitation=true round=first
+  approval-asked conn=1 alias=data_cityofnewyork_us era=modern path=input_required
+  tool conn=1 tool=load_source argBytes=33 era=modern elicitation=true round=retry
+  approval-answer conn=1 alias=data_cityofnewyork_us action=accept choice=allow-source late=true state=verified
+
+=== Case 4c2: 2025-era client, never answers (held 90 s) ===
+client era: legacy; client declares elicitation: true; elapsed 60226 ms
+wire (prototype stdio, tools/list and initialized notification omitted):
+  client->server request#0 initialize protocolVersion=2025-11-25 capabilities={"elicitation":{"form":{}}}
+  server->client response#0 protocolVersion=2025-11-25
+  client->server request#1 tools/call name=load_source
+  server->client request#0 elicitation/create mode=form message="The AI has asked to use NYC Open Data Portal. Nothing has been sent to it yet.\nIf you allow it, the AI's queries go to the Socrata MCP server at 127.0.0.1:59199, which sends them on to data.cityofnewyork.us.\nThe question waits up to a minute for your answer." schema={"type":"object","properties":{"decision":{"type":"string","title":"Your choice","oneOf":[{"const":"allow-source","title":"Allow NYC Open Data Portal"},{"const":"allow-server","title":"Allow every source on this server"},{"const":"deny","title":"Do not allow"}]}},"required":["decision"]}
+  server->client notification notifications/cancelled
+  server->client response#1 content="Fulfilling input required by 'tools/call' failed: Request timed out…" isError
+outcome text (isError): Fulfilling input required by 'tools/call' failed: Request timed out
+recording transport (stub Socrata server) outbound requests: 0  expected: 0
+prototype stderr:
+  startup inventory=civic@2026-12-10.2 hash=46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934 router=0.13.1 server=http://127.0.0.1:59199 serverMark=NOT the release default allow=- requireInteraction=false approvalMs=60000 node=v24.22.1
+  connection-instance conn=1
+  tool conn=1 tool=load_source argBytes=33 era=legacy elicitation=true round=first
+  approval-asked conn=1 alias=data_cityofnewyork_us era=legacy path=input_required
+
+=== Case 4c3: 2025-era client, never answers (held 90 s), prototype run with --legacy-elicit-direct (its own elicitInput, 60 s bound, in place of the shim) ===
+client era: legacy; client declares elicitation: true; elapsed 60169 ms
+wire (prototype stdio, tools/list and initialized notification omitted):
+  client->server request#0 initialize protocolVersion=2025-11-25 capabilities={"elicitation":{"form":{}}}
+  server->client response#0 protocolVersion=2025-11-25
+  client->server request#1 tools/call name=load_source
+  server->client request#0 elicitation/create mode=form message="The AI has asked to use NYC Open Data Portal. Nothing has been sent to it yet.\nIf you allow it, the AI's queries go to the Socrata MCP server at 127.0.0.1:59234, which sends them on to data.cityofnewyork.us.\nThe question waits up to a minute for your answer." schema={"type":"object","properties":{"decision":{"type":"string","title":"Your choice","oneOf":[{"const":"allow-source","title":"Allow NYC Open Data Portal"},{"const":"allow-server","title":"Allow every source on this server"},{"const":"deny","title":"Do not allow"}]}},"required":["decision"]}
+  server->client notification notifications/cancelled
+  server->client response#1 content="data_cityofnewyork_us is unavailable for this question, because no ans…"
+outcome text: data_cityofnewyork_us is unavailable for this question, because no answer about it arrived in time or the reader could not be asked. Do not call load_source for it again. In your answer, say what could not be checked without it.
+recording transport (stub Socrata server) outbound requests: 0  expected: 0
+prototype stderr:
+  startup inventory=civic@2026-12-10.2 hash=46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934 router=0.13.1 server=http://127.0.0.1:59234 serverMark=NOT the release default allow=- requireInteraction=false approvalMs=60000 node=v24.22.1
+  connection-instance conn=1
+  tool conn=1 tool=load_source argBytes=33 era=legacy elicitation=true round=first
+  approval-asked conn=1 alias=data_cityofnewyork_us era=legacy path=direct elicitInput
+  approval-answer conn=1 alias=data_cityofnewyork_us action=none error=Request timed out
+
+=== Case 5: --allow line, 2026-07-28 client with no elicitation ===
+client era: modern; client declares elicitation: false; elapsed 424 ms
+wire (prototype stdio, tools/list and initialized notification omitted):
+  client->server request#0 tools/call name=load_source
+  server->client response#0 resultType=complete content="Loaded data_cityofnewyork_us (NYC Open Data Portal). Its tools are now…"
+outcome text: Loaded data_cityofnewyork_us (NYC Open Data Portal). Its tools are now callable through call_tool, by the full names listed below.
+recording transport (stub Socrata server) outbound requests: 5 [initialize, notifications/initialized, -, tools/list, prompts/get]  expected: > 0 (loaded by configuration)
+prototype stderr:
+  startup inventory=civic@2026-12-10.2 hash=46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934 router=0.13.1 server=http://127.0.0.1:59294 serverMark=NOT the release default allow=data_cityofnewyork_us requireInteraction=false approvalMs=60000 node=v24.22.1
+  connection-instance conn=1
+  tool conn=1 tool=load_source argBytes=33 era=modern elicitation=false round=first
+  upstream-http n=1 at=2026-12-19T20:15:30.779Z method=POST rpc=initialize status=200 ms=15
+  upstream-http n=2 at=2026-12-19T20:15:30.784Z method=POST rpc=notifications/initialized status=202 ms=2
+  upstream-http n=3 at=2026-12-19T20:15:30.786Z method=GET rpc=- status=405 ms=2
+  upstream-http n=4 at=2026-12-19T20:15:30.786Z method=POST rpc=tools/list status=200 ms=1
+  upstream-connected protocol=2025-11-25 serverInfo={"name":"socrata-mcp-server","version":"0.9.2"} capabilities=["experimental","logging","prompts","resources","tools"] tools=["get_data","search","fetch"] pinCheck={"ok":true,"pin":0} handshakeMs=39 toolsListMs=3
+  upstream-http n=5 at=2026-12-19T20:15:30.790Z method=POST rpc=prompts/get status=200 ms=1
+  upstream-guidance prompt=skill-guidance messages=1 bytes=26858 guidanceMs=3
+  load-done conn=1 alias=data_cityofnewyork_us resultBytes=32004 ms=47

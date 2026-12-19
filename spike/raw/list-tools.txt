@@ -1,0 +1,10 @@
+tools: find_source, describe_source, load_source, call_tool (count 4)
+load: Loaded data_cityofnewyork_us (NYC Open Data Portal). Its tools are now callable through call_tool, by the full names listed below.
+call: isError=false {"data":[{"stub":true}],"returned_rows":1}
+another portal: isError=true This call names a portal, dataset or identifier outside what its source reads, so it was not sent.
+source not loaded: isError=true data_cityofchicago_org is not loaded, so the call was not sent. Call load_source with "data_cityofchicago_org" first.
+stub requests during the two refused calls: 0
+identical after load and call: true
+identical on a second connection (2025-era, no --allow): true
+stub requests: initialize, notifications/initialized, -, tools/list, prompts/get, tools/call
+the prototype names itself to the Socrata server: clientInfo={"name":"civic-ai-tools-mcp-spike","version":"0.0.0-spike.0"} user-agent=civic-ai-tools-mcp-spike/0.0.0-spike.0

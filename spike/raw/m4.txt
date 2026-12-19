@@ -1,0 +1,17 @@
+# M4 run at 2026-12-19T20:23:53.322Z (node v24.22.1, npm 11.19.1, darwin arm64)
+tarball: civic-ai-tools-mcp-spike-0.0.0-spike.0.tgz, 36990 bytes packed, 354518 bytes unpacked, 6 files
+tarball files: dist/catalog.js, dist/log.js, dist/server.js, dist/socrata-client.js, inventory/civic-inventory.json, package.json
+
+run 1 (empty cache /private/tmp/claude-501/s/142160438918/scratchpad/p0/m4/run1/npm-cache):
+  seconds from spawn to first answer (connect): 1.71
+  seconds from spawn to tools/list answer: 2.41  tools: find_source, describe_source, load_source, call_tool
+  installed tree (cache/_npx): 32473088 bytes on disk, 2007 files
+  whole npm cache dir after run (installed tree + download cache): 45445120 bytes on disk
+
+run 2 (empty cache /private/tmp/claude-501/s/142160438918/scratchpad/p0/m4/run2/npm-cache):
+  seconds from spawn to first answer (connect): 1.70
+  seconds from spawn to tools/list answer: 2.53  tools: find_source, describe_source, load_source, call_tool
+  installed tree (cache/_npx): 32473088 bytes on disk, 2007 files
+  whole npm cache dir after run (installed tree + download cache): 45445120 bytes on disk
+
+warm start (run 1's cache reused): 1.82 s to tools/list answer

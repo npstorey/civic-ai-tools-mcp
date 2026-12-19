@@ -1,0 +1,119 @@
+# M1 run at 2026-12-19T20:08:12.622Z (node v24.22.1)
+## prototype tools/list: find_source, describe_source, load_source, call_tool
+
+## load_source data_cityofnewyork_us: 1157 ms end to end, 32002 bytes
+--- load result, head (trimmed at 12 lines) ---
+Loaded data_cityofnewyork_us (NYC Open Data Portal). Its tools are now callable through call_tool, by the full names listed below.
+This source reads one portal, data.cityofnewyork.us; call_tool fills the portal in when a call omits it and refuses a call that names another.
+Cite results by the dataset ID on data.cityofnewyork.us (for NYC Open Data Portal).
+No signed record is written for answers through this server.
+Inventory civic 2026-12-10.2 (canonical hash 46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934); router 0.13.1; Socrata server https://socrata-mcp.civicaitools.org (default).
+
+GUIDANCE for data_cityofnewyork_us, from the Socrata server (read it before calling):
+# Socrata MCP Companion Skill — Base Guidance
+
+Universal guidance for querying Socrata open data portals through the Socrata MCP Server.
+
+## Purpose
+--- guidance, first 15 lines (trimmed) ---
+GUIDANCE for data_cityofnewyork_us, from the Socrata server (read it before calling):
+# Socrata MCP Companion Skill — Base Guidance
+
+Universal guidance for querying Socrata open data portals through the Socrata MCP Server.
+
+## Purpose
+
+This skill provides specialized guidance for:
+- **Multi-Domain Support**: NYC, Chicago, SF, Seattle, LA, and other Socrata portals
+- **Intelligent Query Assessment**: Complexity evaluation before executing large queries
+- **Anti-Hallucination Protocols**: Strict adherence to actual query results
+- **Domain-Specific Workarounds**: Handling limitations across different Socrata implementations
+
+## Critical Requirements
+
+--- tools section (schemas trimmed at 300 chars each) ---
+TOOLS you can now call through call_tool:
+- data_cityofnewyork_us__get_data
+- data_cityofnewyork_us__fetch
+TOOL SCHEMAS (JSON, one per tool):
+data_cityofnewyork_us__get_data:
+{"name":"data_cityofnewyork_us__get_data","description":"Unified Socrata open data access tool for data.cityofnewyork.us, the one Socrata portal this instance serves. Supports multiple operation types:\n- catalog: Search data.cityofnewyork.us's catalog for datasets matching a query\n- metadata: Get  …[trimmed]
+
+data_cityofnewyork_us__fetch:
+{"name":"data_cityofnewyork_us__fetch","description":"Retrieve a dataset's full metadata, or a single record, by its identifier: dataset:data.cityofnewyork.us:<dataset_id> for a dataset, record:data.cityofnewyork.us:<dataset_id>:<row_id> for one row.\n\nWHICH TOOL TO USE: this returns metadata and c …[trimmed]
+
+## call_tool data_cityofnewyork_us__get_data, arguments as sent by the model (portal omitted): {"type":"query","dataset_id":"43nn-pn8j","select":"camis,dba,boro,grade","limit":3}
+793 ms end to end, isError=false, 1468 bytes
+--- call result (trimmed at 1500 chars) ---
+{
+  "data": [
+    {
+      "camis": "50128516",
+      "dba": "MCDONALD'S",
+      "boro": "Queens",
+      ":id": "row-xkbq_yamg.s9ib",
+      ":version": "rv-5i2k.k2cv_9dgu",
+      ":created_at": "2026-12-18T23:02:32.362Z",
+      ":updated_at": "2026-12-18T23:05:12.948Z",
+      ":@computed_region_f5dn_yrer": "63",
+      ":@computed_region_yeji_bk3q": "3",
+      ":@computed_region_sbqj_enih": "63",
+      ":@computed_region_92fq_4b7q": "47"
+    },
+    {
+      "camis": "50147456",
+      "dba": "OSU-R.E GRILL",
+      "boro": "Bronx",
+      "grade": "C",
+      ":id": "row-6uz4-bjx7-a5sz",
+      ":version": "rv-jkii~vca3.zchf",
+      ":created_at": "2026-12-18T23:02:32.362Z",
+      ":updated_at": "2026-12-18T23:05:12.948Z",
+      ":@computed_region_f5dn_yrer": "59",
+      ":@computed_region_yeji_bk3q": "5",
+      ":@computed_region_sbqj_enih": "32",
+      ":@computed_region_92fq_4b7q": "2"
+    },
+    {
+      "camis": "41417857",
+      "dba": "SUBWAY",
+      "boro": "Staten Island",
+      "grade": "A",
+      ":id": "row-7529-wb8m~ba3j",
+      ":version": "rv-ijwk-ihsc_ihqr",
+      ":created_at": "2026-12-18T23:02:32.362Z",
+      ":updated_at": "2026-12-18T23:05:12.948Z",
+      ":@computed_region_f5dn_yrer": "30",
+      ":@computed_region_yeji_bk3q": "1",
+      ":@computed_region_sbqj_enih": "75",
+      ":@computed_region_92fq_4b7q": "14"
+    }
+  ],
+  "is_sample": true,
+  "returned_rows": 3,
+  "total_rows": 295672,
+  "has_more": true,
+  "next_offset": 3
+}
+
+## prototype tools/list after load and call identical: true
+
+## prototype stderr (complete)
+[civic-mcp-spike pid=20258 start=2026-12-19T20:08:13.055Z] startup inventory=civic@2026-12-10.2 hash=46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934 router=0.13.1 server=https://socrata-mcp.civicaitools.org serverMark=default allow=data_cityofnewyork_us requireInteraction=false approvalMs=60000 node=v24.22.1
+[civic-mcp-spike pid=20258 start=2026-12-19T20:08:13.055Z] connection-instance conn=1
+[civic-mcp-spike pid=20258 start=2026-12-19T20:08:13.055Z] tool conn=1 tool=load_source argBytes=33 era=modern elicitation=false round=first
+[civic-mcp-spike pid=20258 start=2026-12-19T20:08:13.055Z] upstream-http n=1 at=2026-12-19T20:08:13.670Z method=POST rpc=initialize status=200 ms=512
+[civic-mcp-spike pid=20258 start=2026-12-19T20:08:13.055Z] upstream-http n=2 at=2026-12-19T20:08:13.902Z method=POST rpc=notifications/initialized status=202 ms=228
+[civic-mcp-spike pid=20258 start=2026-12-19T20:08:13.055Z] upstream-http n=3 at=2026-12-19T20:08:14.024Z method=GET rpc=- status=200 ms=121
+[civic-mcp-spike pid=20258 start=2026-12-19T20:08:13.055Z] upstream-http n=4 at=2026-12-19T20:08:14.076Z method=POST rpc=tools/list status=200 ms=173
+[civic-mcp-spike pid=20258 start=2026-12-19T20:08:13.055Z] upstream-connected protocol=2025-11-25 serverInfo={"name":"socrata-mcp-server","version":"0.9.2"} capabilities=["experimental","logging","prompts","resources","tools"] tools=["get_data","search","fetch"] pinCheck={"ok":true,"pin":0} handshakeMs=809 toolsListMs=176
+[civic-mcp-spike pid=20258 start=2026-12-19T20:08:13.055Z] upstream-http n=5 at=2026-12-19T20:08:14.226Z method=POST rpc=prompts/get status=200 ms=146
+[civic-mcp-spike pid=20258 start=2026-12-19T20:08:13.055Z] upstream-guidance prompt=skill-guidance messages=1 bytes=26858 guidanceMs=164
+[civic-mcp-spike pid=20258 start=2026-12-19T20:08:13.055Z] load-done conn=1 alias=data_cityofnewyork_us resultBytes=32002 ms=1152
+[civic-mcp-spike pid=20258 start=2026-12-19T20:08:13.055Z] tool conn=1 tool=call_tool name=data_cityofnewyork_us__get_data argBytes=83
+[civic-mcp-spike pid=20258 start=2026-12-19T20:08:13.055Z] pack-fill conn=1 alias=data_cityofnewyork_us filled=portal
+[civic-mcp-spike pid=20258 start=2026-12-19T20:08:13.055Z] upstream-http n=6 at=2026-12-19T20:08:14.381Z method=POST rpc=tools/call status=200 ms=132
+[civic-mcp-spike pid=20258 start=2026-12-19T20:08:13.055Z] call-done conn=1 alias=data_cityofnewyork_us upstream=get_data resultBytes=1468 sentBytes=1468 ms=792 isError=false
+
+## requests to the hosted server in this run: 6
+## wall time 4424 ms
