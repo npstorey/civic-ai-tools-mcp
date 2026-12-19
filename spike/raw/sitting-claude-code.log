@@ -1,0 +1,158 @@
+[civic-mcp-spike pid=25492 start=2026-12-19T20:49:25.046Z] startup inventory=civic@2026-12-10.2 hash=46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934 router=0.13.1 server=https://socrata-mcp.civicaitools.org serverMark=default allow=- requireInteraction=false approvalMs=60000 node=v24.22.1
+[civic-mcp-spike pid=25492 start=2026-12-19T20:49:25.046Z] connection-instance conn=1
+[civic-mcp-spike pid=31385 start=2026-12-19T20:49:42.267Z] startup inventory=civic@2026-12-10.2 hash=46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934 router=0.13.1 server=https://socrata-mcp.civicaitools.org serverMark=default allow=- requireInteraction=false approvalMs=60000 node=v24.22.1
+[civic-mcp-spike pid=31385 start=2026-12-19T20:49:42.267Z] connection-instance conn=1
+[civic-mcp-spike pid=31385 start=2026-12-19T20:49:42.267Z] tool conn=1 tool=find_source argBytes=42 hits=5
+[civic-mcp-spike pid=31385 start=2026-12-19T20:49:42.267Z] tool conn=1 tool=load_source argBytes=33 era=modern elicitation=true round=first
+[civic-mcp-spike pid=31385 start=2026-12-19T20:49:42.267Z] approval-asked conn=1 alias=data_cityofnewyork_us era=modern path=input_required
+[civic-mcp-spike pid=31385 start=2026-12-19T20:49:42.267Z] tool conn=1 tool=load_source argBytes=33 era=modern elicitation=true round=retry
+[civic-mcp-spike pid=31385 start=2026-12-19T20:49:42.267Z] approval-answer conn=1 alias=data_cityofnewyork_us action=cancel choice=- late=true state=verified
+[civic-mcp-spike pid=31385 start=2026-12-19T20:49:42.267Z] tool conn=1 tool=load_source argBytes=19 era=modern elicitation=true round=first
+[civic-mcp-spike pid=31385 start=2026-12-19T20:49:42.267Z] approval-asked conn=1 alias=socrata era=modern path=input_required
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] startup inventory=civic@2026-12-10.2 hash=46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934 router=0.13.1 server=https://socrata-mcp.civicaitools.org serverMark=default allow=- requireInteraction=false form=buttons approvalMs=60000 node=v24.22.1
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] connection-instance conn=1
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=find_source argBytes=36 hits=5
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=load_source argBytes=33 era=modern elicitation=true round=first
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] approval-asked conn=1 alias=data_cityofnewyork_us era=modern path=input_required
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=load_source argBytes=33 era=modern elicitation=true round=retry
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] approval-answer conn=1 alias=data_cityofnewyork_us action=accept choice=allow-source late=false state=verified
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-http n=1 at=2026-12-19T20:59:49.009Z method=POST rpc=initialize status=200 ms=451
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-http n=2 at=2026-12-19T20:59:49.176Z method=POST rpc=notifications/initialized status=202 ms=159
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-http n=3 at=2026-12-19T20:59:49.307Z method=GET rpc=- status=200 ms=130
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-http n=4 at=2026-12-19T20:59:49.391Z method=POST rpc=tools/list status=200 ms=214
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-connected protocol=2025-11-25 serverInfo={"name":"socrata-mcp-server","version":"0.9.2"} capabilities=["experimental","logging","prompts","resources","tools"] tools=["get_data","search","fetch"] pinCheck={"ok":true,"pin":0} handshakeMs=638 toolsListMs=217
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-http n=5 at=2026-12-19T20:59:49.519Z method=POST rpc=prompts/get status=200 ms=124
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-guidance prompt=skill-guidance messages=1 bytes=26858 guidanceMs=138
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] load-done conn=1 alias=data_cityofnewyork_us resultBytes=32002 ms=995
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=call_tool name=data_cityofnewyork_us__get_data argBytes=140
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] pack-fill conn=1 alias=data_cityofnewyork_us filled=portal
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-http n=6 at=2026-12-19T21:00:11.733Z method=POST rpc=tools/call status=200 ms=413
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] call-failed conn=1 alias=data_cityofnewyork_us upstream=get_data error=The portal data.cityofnewyork.us took too long to answer this request: this server waited 30 s for it and stopped, and did not send it again, so nothing from it is returned. A narrower request may ans
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=call_tool name=data_cityofnewyork_us__get_data argBytes=160
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] pack-fill conn=1 alias=data_cityofnewyork_us filled=portal
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-http n=7 at=2026-12-19T21:00:43.872Z method=POST rpc=tools/call status=200 ms=134
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] call-done conn=1 alias=data_cityofnewyork_us upstream=get_data resultBytes=1623 sentBytes=1623 ms=841 isError=false
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=call_tool name=data_cityofnewyork_us__get_data argBytes=256
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] pack-fill conn=1 alias=data_cityofnewyork_us filled=portal
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-http n=8 at=2026-12-19T21:00:47.486Z method=POST rpc=tools/call status=200 ms=131
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] call-done conn=1 alias=data_cityofnewyork_us upstream=get_data resultBytes=685 sentBytes=685 ms=6422 isError=false
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=call_tool name=data_cityofnewyork_us__get_data argBytes=102
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] pack-fill conn=1 alias=data_cityofnewyork_us filled=portal
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-http n=9 at=2026-12-19T21:03:37.407Z method=POST rpc=tools/call status=200 ms=179
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] call-done conn=1 alias=data_cityofnewyork_us upstream=get_data resultBytes=3079 sentBytes=3079 ms=1395 isError=false
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=call_tool name=data_cityofnewyork_us__get_data argBytes=245
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] pack-fill conn=1 alias=data_cityofnewyork_us filled=portal
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-http n=10 at=2026-12-19T21:03:43.724Z method=POST rpc=tools/call status=200 ms=188
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] call-done conn=1 alias=data_cityofnewyork_us upstream=get_data resultBytes=437 sentBytes=437 ms=888 isError=false
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=find_source argBytes=36 hits=2
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=load_source argBytes=34 era=modern elicitation=true round=first
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] approval-asked conn=1 alias=data_cityofchicago_org era=modern path=input_required
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=load_source argBytes=34 era=modern elicitation=true round=retry
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] approval-answer conn=1 alias=data_cityofchicago_org action=accept choice=allow-source late=false state=verified
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] load-done conn=1 alias=data_cityofchicago_org resultBytes=32041 ms=1
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=call_tool name=data_cityofchicago_org__get_data argBytes=51
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] pack-fill conn=1 alias=data_cityofchicago_org filled=portal
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-http n=11 at=2026-12-19T21:10:28.381Z method=POST rpc=tools/call status=200 ms=207
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] call-done conn=1 alias=data_cityofchicago_org upstream=get_data resultBytes=2616 sentBytes=2616 ms=1810 isError=false
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=call_tool name=data_cityofchicago_org__get_data argBytes=43
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] pack-fill conn=1 alias=data_cityofchicago_org filled=portal
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-http n=12 at=2026-12-19T21:10:30.242Z method=POST rpc=tools/call status=200 ms=250
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] call-done conn=1 alias=data_cityofchicago_org upstream=get_data resultBytes=297 sentBytes=297 ms=955 isError=false
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=call_tool name=data_cityofchicago_org__get_data argBytes=257
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] pack-fill conn=1 alias=data_cityofchicago_org filled=portal
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-http n=13 at=2026-12-19T21:10:34.422Z method=POST rpc=tools/call status=200 ms=398
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] call-done conn=1 alias=data_cityofchicago_org upstream=get_data resultBytes=901 sentBytes=901 ms=626 isError=false
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=call_tool name=data_cityofchicago_org__get_data argBytes=228
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] pack-fill conn=1 alias=data_cityofchicago_org filled=portal
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-http n=14 at=2026-12-19T21:10:35.434Z method=POST rpc=tools/call status=200 ms=109
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] call-done conn=1 alias=data_cityofchicago_org upstream=get_data resultBytes=467 sentBytes=467 ms=384 isError=false
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=find_source argBytes=49 hits=7
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=load_source argBytes=23 era=modern elicitation=true round=first
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] approval-asked conn=1 alias=data_sf_gov era=modern path=input_required
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=load_source argBytes=23 era=modern elicitation=true round=retry
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] approval-answer conn=1 alias=data_sf_gov action=accept choice=allow-source late=false state=verified
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] load-done conn=1 alias=data_sf_gov resultBytes=31572 ms=0
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=call_tool name=data_sf_gov__get_data argBytes=51
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] pack-fill conn=1 alias=data_sf_gov filled=portal
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-http n=15 at=2026-12-19T21:11:36.701Z method=POST rpc=tools/call status=200 ms=417
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] call-done conn=1 alias=data_sf_gov upstream=get_data resultBytes=1123 sentBytes=1123 ms=1239 isError=false
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=call_tool name=data_sf_gov__get_data argBytes=43
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] pack-fill conn=1 alias=data_sf_gov filled=portal
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-http n=16 at=2026-12-19T21:11:37.723Z method=POST rpc=tools/call status=200 ms=194
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] call-done conn=1 alias=data_sf_gov upstream=get_data resultBytes=337 sentBytes=337 ms=572 isError=false
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=call_tool name=data_sf_gov__get_data argBytes=272
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] pack-fill conn=1 alias=data_sf_gov filled=portal
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-http n=17 at=2026-12-19T21:11:41.609Z method=POST rpc=tools/call status=200 ms=126
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] call-done conn=1 alias=data_sf_gov upstream=get_data resultBytes=1116 sentBytes=1116 ms=881 isError=false
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] tool conn=1 tool=call_tool name=data_sf_gov__get_data argBytes=257
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] pack-fill conn=1 alias=data_sf_gov filled=portal
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] upstream-http n=18 at=2026-12-19T21:11:42.952Z method=POST rpc=tools/call status=200 ms=169
+[civic-mcp-spike pid=47875 start=2026-12-19T20:58:43.568Z] call-done conn=1 alias=data_sf_gov upstream=get_data resultBytes=247 sentBytes=247 ms=758 isError=false
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] startup inventory=civic@2026-12-10.2 hash=46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934 router=0.13.1 server=https://socrata-mcp.civicaitools.org serverMark=default allow=- requireInteraction=false form=buttons approvalMs=60000 node=v24.22.1
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] connection-instance conn=1
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] tool conn=1 tool=find_source argBytes=49 hits=7
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] tool conn=1 tool=load_source argBytes=23 era=modern elicitation=true round=first
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] approval-asked conn=1 alias=data_sf_gov era=modern path=input_required
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] tool conn=1 tool=load_source argBytes=23 era=modern elicitation=true round=retry
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] approval-answer conn=1 alias=data_sf_gov action=accept choice=allow-source late=false state=verified
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] upstream-http n=1 at=2026-12-19T21:12:48.937Z method=POST rpc=initialize status=200 ms=188
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] upstream-http n=2 at=2026-12-19T21:12:49.120Z method=POST rpc=notifications/initialized status=202 ms=178
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] upstream-http n=3 at=2026-12-19T21:12:49.464Z method=GET rpc=- status=200 ms=343
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] upstream-http n=4 at=2026-12-19T21:12:49.540Z method=POST rpc=tools/list status=200 ms=418
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] upstream-connected protocol=2025-11-25 serverInfo={"name":"socrata-mcp-server","version":"0.9.2"} capabilities=["experimental","logging","prompts","resources","tools"] tools=["get_data","search","fetch"] pinCheck={"ok":true,"pin":0} handshakeMs=392 toolsListMs=421
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] upstream-http n=5 at=2026-12-19T21:12:49.643Z method=POST rpc=prompts/get status=200 ms=99
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] upstream-guidance prompt=skill-guidance messages=1 bytes=26858 guidanceMs=110
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] load-done conn=1 alias=data_sf_gov resultBytes=31572 ms=926
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] tool conn=1 tool=call_tool name=data_sf_gov__get_data argBytes=51
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] pack-fill conn=1 alias=data_sf_gov filled=portal
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] upstream-http n=6 at=2026-12-19T21:12:52.464Z method=POST rpc=tools/call status=200 ms=122
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] call-done conn=1 alias=data_sf_gov upstream=get_data resultBytes=1123 sentBytes=1123 ms=666 isError=false
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] tool conn=1 tool=call_tool name=data_sf_gov__get_data argBytes=178
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] pack-fill conn=1 alias=data_sf_gov filled=portal
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] upstream-http n=7 at=2026-12-19T21:12:56.700Z method=POST rpc=tools/call status=200 ms=118
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] call-done conn=1 alias=data_sf_gov upstream=get_data resultBytes=695 sentBytes=695 ms=419 isError=false
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] tool conn=1 tool=call_tool name=data_sf_gov__get_data argBytes=164
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] pack-fill conn=1 alias=data_sf_gov filled=portal
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] upstream-http n=8 at=2026-12-19T21:12:57.689Z method=POST rpc=tools/call status=200 ms=101
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] call-done conn=1 alias=data_sf_gov upstream=get_data resultBytes=219 sentBytes=219 ms=335 isError=false
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] tool conn=1 tool=find_source argBytes=34 hits=3
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] tool conn=1 tool=load_source argBytes=33 era=modern elicitation=true round=first
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] approval-asked conn=1 alias=data_cityofnewyork_us era=modern path=input_required
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] tool conn=1 tool=load_source argBytes=33 era=modern elicitation=true round=retry
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] approval-answer conn=1 alias=data_cityofnewyork_us action=decline choice=- late=false state=verified
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] tool conn=1 tool=load_source argBytes=19 era=modern elicitation=true round=first
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] approval-asked conn=1 alias=socrata era=modern path=input_required
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] tool conn=1 tool=load_source argBytes=19 era=modern elicitation=true round=retry
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] approval-answer conn=1 alias=socrata action=decline choice=- late=false state=verified
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] tool conn=1 tool=find_source argBytes=39 hits=2
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] tool conn=1 tool=load_source argBytes=24 era=modern elicitation=true round=first
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] approval-asked conn=1 alias=data_cdc_gov era=modern path=input_required
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] tool conn=1 tool=load_source argBytes=24 era=modern elicitation=true round=retry
+[civic-mcp-spike pid=88868 start=2026-12-19T21:12:27.303Z] approval-answer conn=1 alias=data_cdc_gov action=accept choice=allow-source late=true state=verified
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] startup inventory=civic@2026-12-10.2 hash=46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934 router=0.13.1 server=https://socrata-mcp.civicaitools.org serverMark=default allow=- requireInteraction=true form=buttons approvalMs=60000 node=v24.22.1
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] connection-instance conn=1
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] tool conn=1 tool=find_source argBytes=44 hits=3
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] tool conn=1 tool=load_source argBytes=33 era=modern elicitation=true round=first
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] approval-asked conn=1 alias=data_cityofnewyork_us era=modern path=input_required
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] tool conn=1 tool=load_source argBytes=33 era=modern elicitation=true round=retry
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] approval-answer conn=1 alias=data_cityofnewyork_us action=accept choice=allow-source late=false state=verified
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] upstream-http n=1 at=2026-12-19T21:20:07.478Z method=POST rpc=initialize status=200 ms=255
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] upstream-http n=2 at=2026-12-19T21:20:07.710Z method=POST rpc=notifications/initialized status=202 ms=226
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] upstream-http n=3 at=2026-12-19T21:20:07.857Z method=GET rpc=- status=200 ms=146
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] upstream-http n=4 at=2026-12-19T21:20:07.879Z method=POST rpc=tools/list status=200 ms=167
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] upstream-connected protocol=2025-11-25 serverInfo={"name":"socrata-mcp-server","version":"0.9.2"} capabilities=["experimental","logging","prompts","resources","tools"] tools=["get_data","search","fetch"] pinCheck={"ok":true,"pin":0} handshakeMs=518 toolsListMs=172
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] upstream-http n=5 at=2026-12-19T21:20:08.012Z method=POST rpc=prompts/get status=200 ms=128
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] upstream-guidance prompt=skill-guidance messages=1 bytes=26858 guidanceMs=143
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] load-done conn=1 alias=data_cityofnewyork_us resultBytes=32002 ms=836
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] tool conn=1 tool=call_tool name=data_cityofnewyork_us__get_data argBytes=51
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] pack-fill conn=1 alias=data_cityofnewyork_us filled=portal
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] upstream-http n=6 at=2026-12-19T21:20:11.362Z method=POST rpc=tools/call status=200 ms=143
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] call-done conn=1 alias=data_cityofnewyork_us upstream=get_data resultBytes=1741 sentBytes=1741 ms=757 isError=false
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] tool conn=1 tool=call_tool name=data_cityofnewyork_us__get_data argBytes=243
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] pack-fill conn=1 alias=data_cityofnewyork_us filled=portal
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] upstream-http n=7 at=2026-12-19T21:20:15.949Z method=POST rpc=tools/call status=200 ms=332
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] call-done conn=1 alias=data_cityofnewyork_us upstream=get_data resultBytes=661 sentBytes=661 ms=2677 isError=false
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] tool conn=1 tool=call_tool name=data_cityofnewyork_us__get_data argBytes=208
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] pack-fill conn=1 alias=data_cityofnewyork_us filled=portal
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] upstream-http n=8 at=2026-12-19T21:20:21.329Z method=POST rpc=tools/call status=200 ms=125
+[civic-mcp-spike pid=34730 start=2026-12-19T21:18:46.023Z] call-done conn=1 alias=data_cityofnewyork_us upstream=get_data resultBytes=187 sentBytes=187 ms=2028 isError=false

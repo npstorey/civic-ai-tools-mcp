@@ -6,8 +6,8 @@ machine (Node 24.22.1, npm 11.19.1). The prototype and its raw output live on th
 
 ## The limit of this report: one host
 
-**M2 and M3 are measured in Claude Code only, and that sitting has not run yet.** Its checklist is
-`spike/sitting/claude-code-checklist.md` on `spike/p0`; the sections for M2 and M3 below are marked pending.
+**M2 and M3 are measured in Claude Code only.** The sitting ran on 2026-12-19 from
+`spike/sitting/claude-code-checklist.md` on `spike/p0`.
 Claude Desktop and VS Code come in a later sitting (proposal below). Nothing in this report measures them. These
 assumptions in the anchor need them and stay **not measured**:
 
@@ -397,13 +397,37 @@ Installed tree by package (run 1, KB on disk): `@modelcontextprotocol/server` 8,
 `@opentelemetry/api` 2,648; `/core` 1,696; the router 772; `jose` 416; the prototype 364; the rest under 200 each.
 The SDK and its `zod` are 29 of the 32.5 MB. The seconds depend on this machine's network to the registry.
 
-## M2 and M3 in Claude Code: pending the sitting
+## M2 and M3 in Claude Code: the sitting
 
-Pending. The owner runs `spike/sitting/claude-code-checklist.md` (about 1.5 hours): six fixed questions; find → load
-→ call unprompted or not; the quote test against the served guidance (`spike/scripts/quote-check.mjs`); the form as
-shown; allow one source and allow the whole server; decline and cancel; no answer for 70 seconds; Claude Code's own
-prompt for `load_source` and whether it shows the arguments; the same with `requiresUserInteraction`; one process
-per conversation or not (pid lines in the log); the protocol era Claude Code opens. Results go here after the sitting.
+Run by the owner on 2026-12-19, 20:49Z to 21:21Z, in Claude Code 2.1.353, from the checklist
+`spike/sitting/claude-code-checklist.md`. The prototype's whole log is `spike/raw/sitting-claude-code.log` on `spike/p0`.
+It holds names, sizes, pids and times, never a question's text, an argument's value or a result.
+
+**The first attempt stalled, and the form was changed.** The first form had one required field ("Your choice": allow
+this source, allow every source, do not allow), and it starts unset. Claude Code showed it as `Your choice*: ▸ not
+set`, and Accept with the field unset did not submit: no retry reached the server. Esc later reached it as
+`action=cancel` and returned the no-answer text. The form was then changed to Accept (this source), Decline
+(nothing), and one optional checkbox, default unticked, that widens the approval to every source on the server. No
+field is required. The first form stays behind `--form choice`. Scripted cases 6a to 6d (`spike/raw/m3a-cases6.txt`)
+show the new form's four answers.
+
+| Item | Measured in Claude Code |
+|---|---|
+| Protocol era and capability | `2026-07-28` with elicitation declared on every call: 19 of 19 `tool` lines read `era=modern elicitation=true` |
+| Find, load, call, unprompted (M2) | Yes, in all six questions: `find_source`, then `load_source`, then `call_tool`. `describe_source` was never called. Six questions answered with figures and their dataset IDs; one call failed when the portal took longer than its 30 s answer limit on a heavy query, and the model narrowed the query and went on |
+| The guidance arrives (quote test, M2) | Yes. The model quoted "- Tool calls per response: Keep to 5 or fewer tool calls. If a query would require more, simplify or break it into follow-up questions." The served line is the same words with Markdown bold (`**…**`). The strict check (`quote-check.mjs`) compares bytes and reports NOT FOUND; with the bold removed the line is found |
+| The form (M3) | Shown as the server wrote it: the message, the checkbox with its description, Accept and Decline. No timer shown |
+| Allow one source | Accept loaded the source: 5 upstream requests after the answer, about 1 s. Nothing was sent before |
+| Allow the whole server | **Not exercised live**: the box was not ticked in step 10. Scripted only (case 6b) |
+| Decline (M3) | Nothing sent; the declined text. The model did not ask for that alias again, but asked for the base server (`socrata`) next, which showed a second form (declined too). See flags |
+| Cancel (Esc) | Reached the server as `action=cancel`; the no-answer text |
+| No answer for 60 s (M3) | Claude Code kept the form open past 60 s; it did not close it. Accept at 70 s arrived with `late=true`; the server returned the no-answer text and sent nothing. The model's answer said the source could not be checked |
+| Claude Code's own prompt (M3) | Shown before each MCP tool call, with the tool's description and **the call's arguments** (the query, the alias, and `call_tool`'s name and whole arguments object). It offers Yes, "Yes, and don't ask again" (that tool, that folder), and No. After "don't ask again" the tool no longer prompts |
+| `requiresUserInteraction` (M3) | With `_meta["anthropic/requiresUserInteraction"]` on `load_source`, Claude Code prompted although the folder's allow rule covered the tool, and offered only Yes and No. The approval form followed |
+| One process per conversation (design: state) | **No: one process per Claude Code session.** `/clear` starts a new conversation in the same process (pid 47875 served steps 7 to 10; pid 88868 served steps 11 to 13). Approvals and the upstream connection carry across `/clear`: a load after `/clear` reused the connection (`load-done ms=1`). `/exit` and a restart start a new process, which asks again (step 11). One more process (pid 25492) started and served no tool, most likely `claude mcp list` checking the connection |
+| Load result size | 31.5 to 32 KB per load; no sign of truncation (the quote test passed) |
+
+Requests to the hosted server during the sitting: 34 (18, 8 and 8 across three processes), from the owner's machine.
 
 ## The anchor's assumptions, against these measurements
 
@@ -421,9 +445,9 @@ per conversation or not (pid lines in the log); the protocol era Claude Code ope
 | Four fixed tools, unchanged by loads and calls and across connections (AC1) | **Confirmed** for the prototype, both eras (`spike/raw/list-tools.txt`) |
 | The client names itself (D1 condition 4) | **Confirmed** at the stub (`spike/raw/list-tools.txt`): `clientInfo` and `User-Agent` both `civic-ai-tools-mcp-spike/0.0.0-spike.0` |
 | Cold start and size (not measured in the anchor; research A: v2 server 8.6 MB + client 8.2 MB) | **Measured**: 2.4 to 2.5 s cold to a tool list, 1.8 s warm; 32.5 MB and 2,007 files installed; package figures agree with research A |
-| Claude Code negotiates 2026-07-28 with local servers and shows the form (finding 6) | Pending the sitting |
-| One process per conversation (design: state) | Pending the sitting |
-| Claude Code's prompt shows the arguments (could not measure) | Pending the sitting |
+| Claude Code negotiates 2026-07-28 with local servers and shows the form (finding 6) | **Confirmed**: `2026-07-28`, elicitation declared, the form shown. **New**: a form with a required field that starts unset cannot be submitted with Accept; the form now has no required field |
+| One process per conversation (design: state) | **Overturned** in Claude Code: one process per session; approvals carry across `/clear`. See flags |
+| Claude Code's prompt shows the arguments (could not measure) | **Confirmed**: the arguments are shown; `requiresUserInteraction` makes the prompt appear despite an allow rule, with no "don't ask again" |
 
 The website's local checkout read for the pack filter is at `d040fb7`, ahead of the anchor's `ec114fe8`; the filter's
 rules read there (fill `portal` and a pinned `dataset_id`; refuse another `portal`, `domain`, dataset, or a `fetch`
@@ -490,4 +514,13 @@ will see them. AC9's live three-host answer stays in P5 or P6 as planned.
   licence (AC10 lists them).
 - **Hosts and probes.** The v2 client on stdio started a short-lived sibling process before connecting, even with a
   pinned version. A host built on it shows two pids per connection; the sitting's checklist says how to tell them apart.
-- **Load result size.** 32 KB per load. The sitting watches for truncation in Claude Code; the later sitting for the other hosts.
+- **Load result size.** 32 KB per load. No truncation seen in Claude Code; the later sitting checks the other hosts.
+- **P4 / G1 card, approval scope.** In Claude Code an approval lasts for the session, across `/clear`, not for one
+  question. The outcome texts say "for this question". Either the words name the real scope, or the server ties an
+  approval to something narrower; the server cannot see where a conversation starts.
+- **P4 / G1 card, a decline and the base server.** After a pack was declined, the model asked for the base server
+  (`socrata`), which reaches the same portal. Choices: a decline of a pack also covers its base for the session, or
+  the base server is not offered for loading where its packs cover the portals, or the declined text names both.
+- **P4, the form.** No required field that starts unset. Accept means this source; widening is an optional box. The
+  later sitting exercises the box live in all three hosts.
+- **P5, the quote test.** Compare with Markdown removed, or ask for a quote of plain text.
