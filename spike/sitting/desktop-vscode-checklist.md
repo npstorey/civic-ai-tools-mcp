@@ -33,11 +33,12 @@ node ~/code/civic-ai-tools-mcp/spike/scripts/list-tools.mjs
 Expected first line: `tools: find_source, describe_source, load_source, call_tool (count 4)`.
 
 3. Make the sitting folder and print the two configuration entries with your paths filled in. GUI apps may not see
-   your shell's `node`, so the entries use its absolute path. Run these as one block:
+   your shell's `node`, so the entries use the node binary's own absolute path (not a version manager's per-shell
+   link). Run these as one block:
 
 ```
 mkdir -p ~/civic-spike-sitting2/.vscode && cd ~/civic-spike-sitting2
-NODE="$(command -v node)"; SRV="$HOME/code/civic-ai-tools-mcp/spike/dist/server.js"
+NODE="$(node -p process.execPath)"; SRV="$HOME/code/civic-ai-tools-mcp/spike/dist/server.js"
 printf '\n--- Claude Desktop: paste inside "mcpServers" ---\n"civic-spike": { "command": "%s", "args": ["%s", "--log-file", "%s/civic-spike-sitting2/desktop.log"] }\n' "$NODE" "$SRV" "$HOME"
 printf '{ "servers": { "civic-spike": { "type": "stdio", "command": "%s", "args": ["%s", "--log-file", "%s/civic-spike-sitting2/vscode.log"] } } }\n' "$NODE" "$SRV" "$HOME" > .vscode/mcp.json
 printf '\n--- VS Code: written to %s/.vscode/mcp.json ---\n' "$PWD"; cat .vscode/mcp.json
