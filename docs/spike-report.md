@@ -452,9 +452,8 @@ Basis:
   that. 30 `tools/call` per minute holds a model that calls back to back (about 75 a minute at 0.8 s each) to one call every two seconds.
 - **A day:** 1,500 requests is 100 heavy questions, well above one person's use.
 - **The per-call budget** (`src/utils/call-budget.ts`): 40 s per call, 30 s per portal request. A slow call holds
-  the server up to 40 s, so the in-flight limit, not the per-minute one, bounds a caller's concurrent load: at most
-  4 calls held, and at the README's largest portal answer (32 MiB) at most 128 MiB of answers per caller, against
-  the instance's 2 GB.
+  a request open for up to 40 s, so a limit on requests in flight, beside the per-minute one, bounds one caller's
+  share of the instance.
 - **The instance** (anchor finding 7, `render.yaml:32`): one service of 1 CPU and 2 GB.
 
 Not settled here, for the owner's dashboard read: the ceiling for all outside callers together (it needs the
