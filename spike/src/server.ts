@@ -24,6 +24,15 @@ const SERVER = opt('--server')[0] ?? DEFAULT_SERVER;
 const ALLOW = opt('--allow').flatMap((v) => v.split(',')).map((v) => v.trim()).filter(Boolean);
 const REQUIRE_INTERACTION = argv.includes('--require-interaction');
 const LEGACY_DIRECT = argv.includes('--legacy-elicit-direct');
+// --form choice: the first form (one required three-way field). Default: Accept allows this source, Decline allows nothing,
+// and an optional checkbox (default unchecked) widens the approval to every source on the server.
+function decisionOf(action: string | undefined, content: any): 'allow-source' | 'allow-server' | 'deny' | undefined {
+  if (action !== 'accept') return undefined;
+  if (content && typeof content.decision === 'string') return content.decision;
+  if (FORM_CHOICE) return undefined;
+  return content?.allServer === true ? 'allow-server' : 'allow-source';
+}
+const FORM_CHOICE = argv.includes('--form=choice') || argv.join(' ').includes('--form choice');
 const APPROVAL_BOUND_MS = Number(opt('--approval-ms')[0] ?? 60_000);
 const configured = configuredFor(SERVER);
 const SERVER_MARK = SERVER === DEFAULT_SERVER ? 'default' : 'NOT the release default';
@@ -204,7 +213,7 @@ function buildServer(): McpServer {
       if (view.kind === 'elicit') {
         const st = readState(typeof ctx?.mcpReq?.requestState === 'function' ? ctx.mcpReq.requestState() : undefined);
         const late = st ? Date.now() - st.issuedAt > APPROVAL_BOUND_MS : false;
-        const choice = view.content?.decision;
+        const choice = decisionOf(view.action, view.content);
         log('approval-answer', { conn, alias, action: view.action, choice: choice ?? '-', late, state: st ? 'verified' : 'none' });
         if (late) return text(W.noAnswer(alias), { isError: false });
         if (view.action !== 'accept' || choice === 'deny' || choice === undefined) {
@@ -226,21 +235,33 @@ function buildServer(): McpServer {
         const form = {
           mode: 'form',
           message,
-          requestedSchema: {
-            type: 'object',
-            properties: {
-              decision: {
-                type: 'string',
-                title: 'Your choice',
-                oneOf: [
-                  { const: 'allow-source', title: `Allow ${e.displayName}` },
-                  { const: 'allow-server', title: 'Allow every source on this server' },
-                  { const: 'deny', title: 'Do not allow' },
-                ],
+          requestedSchema: FORM_CHOICE
+            ? {
+                type: 'object',
+                properties: {
+                  decision: {
+                    type: 'string',
+                    title: 'Your choice',
+                    oneOf: [
+                      { const: 'allow-source', title: `Allow ${e.displayName}` },
+                      { const: 'allow-server', title: 'Allow every source on this server' },
+                      { const: 'deny', title: 'Do not allow' },
+                    ],
+                  },
+                },
+                required: ['decision'],
+              }
+            : {
+                type: 'object',
+                properties: {
+                  allServer: {
+                    type: 'boolean',
+                    title: 'Also allow every other source on this server',
+                    description: 'Accept allows this source. Tick this to allow every source on the Socrata server for this session. Decline allows nothing.',
+                    default: false,
+                  },
+                },
               },
-            },
-            required: ['decision'],
-          },
         };
         log('approval-asked', { conn, alias, era, path: era === 'legacy' && LEGACY_DIRECT ? 'direct elicitInput' : 'input_required' });
         if (era === 'legacy' && LEGACY_DIRECT) {
@@ -252,7 +273,7 @@ function buildServer(): McpServer {
             log('approval-answer', { conn, alias, action: 'none', error: String(err?.message ?? err).slice(0, 80) });
             return text(W.noAnswer(alias));
           }
-          const choice = answer?.content?.decision;
+          const choice = decisionOf(answer?.action, answer?.content);
           log('approval-answer', { conn, alias, action: answer?.action, choice: choice ?? '-' });
           if (answer?.action !== 'accept' || choice === 'deny' || choice === undefined) return text(answer?.action === 'cancel' ? W.noAnswer(alias) : W.declined(alias));
           if (choice === 'allow-server') approvedServers.add('socrata'); else approvedSources.add(alias);
@@ -322,5 +343,5 @@ function buildServer(): McpServer {
   return server;
 }
 
-log('startup', { inventory: `${INVENTORY_ID}@${INVENTORY_VERSION}`, hash: INVENTORY_HASH, router: ROUTER_VERSION, server: SERVER, serverMark: SERVER_MARK, allow: ALLOW.join(',') || '-', requireInteraction: REQUIRE_INTERACTION, approvalMs: APPROVAL_BOUND_MS, node: process.version });
+log('startup', { inventory: `${INVENTORY_ID}@${INVENTORY_VERSION}`, hash: INVENTORY_HASH, router: ROUTER_VERSION, server: SERVER, serverMark: SERVER_MARK, allow: ALLOW.join(',') || '-', requireInteraction: REQUIRE_INTERACTION, form: FORM_CHOICE ? 'choice' : 'buttons', approvalMs: APPROVAL_BOUND_MS, node: process.version });
 serveStdio(buildServer, { onerror: (err) => log('serve-error', { error: String(err?.message ?? err).slice(0, 200) }) });

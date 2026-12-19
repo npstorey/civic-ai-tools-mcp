@@ -1,5 +1,9 @@
 # P0 host sitting: Claude Code (M2 and M3)
 
+Revised after the first attempt (2026-12-19): the first form had one required three-way field that starts unset, and
+Accept did not submit it. The default form is now Accept / Decline with one optional checkbox. The first form stays
+behind `--form choice` for comparison.
+
 One sitting, about 1.5 hours, in Claude Code only (2.1.353 or later). Claude Desktop and VS Code come in a later sitting.
 The prototype is the spike on branch `spike/p0`, not the product. It reads no credential, and no step below needs one.
 
@@ -72,8 +76,8 @@ If your user settings allow `mcp__civic-spike__*` or all MCP tools, note it here
 
 ### Conversation A (35 minutes): the full path, the form, the quote test
 
-7. Ask **Q1**. Do not mention the tools. Answer each prompt as it comes, and choose **Allow NYC Open Data Portal**
-   (the first choice) in the form.
+7. Ask **Q1**. Do not mention the tools. Answer each prompt as it comes. In the form, leave the checkbox unticked and choose **Accept**
+   (Accept allows this source; the box widens it to every source on the server; Decline allows nothing).
 
    Watch:
    - The order of tool calls: does the model call `find_source`, then `describe_source` or `load_source`, then `call_tool`, without being told to?
@@ -107,7 +111,7 @@ pbpaste | node ~/code/civic-ai-tools-mcp/spike/scripts/quote-check.mjs
 
 ### Conversation B (15 minutes): allow a whole server; one process per conversation or not
 
-10. Start a fresh conversation with `/clear`, then ask **Q3**. In the form choose **Allow every source on this server**.
+10. Start a fresh conversation with `/clear`, then ask **Q3**. In the form tick **Also allow every other source on this server**, then **Accept**.
     Then, in the same conversation, ask **Q4**.
 
     Watch: Q3 shows a form for the Chicago source; Q4 should load the San Francisco source with no form (the
@@ -124,7 +128,7 @@ pbpaste | node ~/code/civic-ai-tools-mcp/spike/scripts/quote-check.mjs
 
 ### Conversation C (10 minutes): decline
 
-12. `/clear`, then ask **Q6**. In the form choose **Do not allow**.
+12. `/clear`, then ask **Q6**. In the form choose **Decline**.
 
     Watch: the model should not call `load_source` for that source again, and its answer should say what it could
     not check. Then press **Esc** on a form if one appears again (that is a cancel, not a decline) and note it.
@@ -134,7 +138,7 @@ pbpaste | node ~/code/civic-ai-tools-mcp/spike/scripts/quote-check.mjs
 ### Conversation D (10 minutes): no answer for 60 seconds
 
 13. `/clear`, then ask **Q5**. When the form appears, do not touch it. Start a timer. At **70 seconds**, if the form
-    is still open, choose **Allow** (the first choice).
+    is still open, choose **Accept**.
 
     Watch: did Claude Code close the form by itself before 70 seconds, and after how long? After the late "Allow",
     the prototype should refuse the load as unanswered in time (the reply says no answer arrived in time) and send

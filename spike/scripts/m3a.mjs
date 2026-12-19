@@ -64,3 +64,9 @@ await runCase('Case 4c: 2026-07-28 client, answers "allow" only after 61 s', { e
 await runCase('Case 4c2: 2025-era client, never answers (held 90 s)', { era: 'legacy', onElicit: async () => { await sleep(90_000); return { action: 'accept', content: { decision: 'allow-source' } }; } }, 0);
 await runCase('Case 4c3: 2025-era client, never answers (held 90 s), prototype run with --legacy-elicit-direct (its own elicitInput, 60 s bound, in place of the shim)', { era: 'legacy', args: ['--legacy-elicit-direct'], onElicit: async () => { await sleep(90_000); return { action: 'accept', content: { decision: 'allow-source' } }; } }, 0);
 await runCase('Case 5: --allow line, 2026-07-28 client with no elicitation', { era: 'modern', args: ['--allow', ALIAS] }, '> 0 (loaded by configuration)');
+
+// Cases 6: the default form after the P0 sitting (Accept / Decline, one optional checkbox, no required field).
+await runCase('Case 6a: default form, 2026-07-28, Accept with nothing ticked (empty content)', { era: 'modern', onElicit: async () => ({ action: 'accept', content: {} }) }, '> 0, this source only');
+await runCase('Case 6b: default form, 2026-07-28, Accept with the checkbox ticked', { era: 'modern', onElicit: async () => ({ action: 'accept', content: { allServer: true } }) }, '> 0, whole server');
+await runCase('Case 6c: default form, 2026-07-28, Decline', { era: 'modern', onElicit: async () => ({ action: 'decline' }) }, 0);
+await runCase('Case 6d: default form, 2025-era, Accept with nothing ticked', { era: 'legacy', onElicit: async () => ({ action: 'accept', content: {} }) }, '> 0, this source only');
