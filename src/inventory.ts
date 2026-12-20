@@ -1,17 +1,8 @@
 // The vendored inventory, the router built over it, and version 1's callable entries.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import {
-  canonicalJson,
-  civicKinds,
-  createCivicRouter,
-  manifestFromInventory,
-  sha256Hex,
-  SOCRATA_ENTRY,
-  type CivicManifestEntry,
-  type CivicRouter,
-  type InventoryDocument,
-} from '@typedstandards/civic-typed-router';
+import type { CivicManifestEntry, CivicRouter, InventoryDocument } from '@typedstandards/civic-typed-router';
+import { pinnedRouter, type RouterModule } from './router.js';
 
 /** The inventory file this package carries, beside `dist/`. */
 export const INVENTORY_PATH: string = fileURLToPath(new URL('../inventory/civic-inventory.json', import.meta.url));
@@ -64,17 +55,18 @@ export function parseInventory(text: string): InventoryDocument {
 }
 
 /** Callable in version 1: the Socrata server itself, or a pack over it. A held entry is not callable. */
-function isCallable(entry: CivicManifestEntry): boolean {
+function isCallable(entry: CivicManifestEntry, socrata: string): boolean {
   if (entry.held !== undefined) return false;
-  return entry.sourceId === SOCRATA_ENTRY.sourceId || entry.base === SOCRATA_ENTRY.sourceId;
+  return entry.sourceId === socrata || entry.base === socrata;
 }
 
-/** Loads an inventory file, hashes it, and builds the manifest, the router and the callable entries. */
-export function loadInventory(path: string = INVENTORY_PATH): LoadedInventory {
+/** Loads an inventory file, hashes it, and builds the manifest, the router and the callable entries, with the
+ *  router build given (the pinned one by default). */
+export function loadInventory(path: string = INVENTORY_PATH, r: RouterModule = pinnedRouter().module): LoadedInventory {
   const inventory = parseInventory(readFileSync(path, 'utf8'));
-  const hash = sha256Hex(canonicalJson(inventory));
-  const manifest: readonly CivicManifestEntry[] = manifestFromInventory(inventory, civicKinds());
-  const router = createCivicRouter(manifest);
-  const callable = manifest.filter(isCallable);
+  const hash = r.sha256Hex(r.canonicalJson(inventory));
+  const manifest: readonly CivicManifestEntry[] = r.manifestFromInventory(inventory, r.civicKinds());
+  const router = r.createCivicRouter(manifest);
+  const callable = manifest.filter((e) => isCallable(e, r.SOCRATA_ENTRY.sourceId));
   return { inventory, hash, manifest, router, callable, callableCount: callable.length };
 }

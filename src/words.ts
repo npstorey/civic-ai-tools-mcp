@@ -60,10 +60,10 @@ export const DESCRIBE_RESULT = {
       ? `Place: ${names.join(', ')} (country ${country}, level ${level}).`
       : `Place: no place named (country ${country}, level ${level}).`,
   placeNotStated: 'Place: not stated in the inventory.',
-  runsServer:
-    'Where it runs: a remote Socrata MCP server, at the address this package is set to reach. It sends each query on to the Socrata portal the query names.',
-  runsPack: (baseName: string, baseAlias: string, portal: string, dataset: string | undefined): string =>
-    `Where it runs: through ${baseName} (alias ${baseAlias}), a remote server at the address this package is set to reach, which sends each query on to the portal ${portal}` +
+  runsServer: (host: string): string =>
+    `Where it runs: a remote Socrata MCP server at ${host}, the address this package is set to reach. It sends each query on to the Socrata portal the query names.`,
+  runsPack: (baseName: string, baseAlias: string, host: string, portal: string, dataset: string | undefined): string =>
+    `Where it runs: through ${baseName} (alias ${baseAlias}), a remote server at ${host}, the address this package is set to reach, which sends each query on to the portal ${portal}` +
     (dataset === undefined ? '.' : `, reading its one dataset ${dataset}.`),
   runsNotStated: 'Where it runs: not stated in the inventory.',
   receivers: (lines: readonly string[]): string =>
@@ -93,26 +93,39 @@ export interface ProvenanceFacts {
   readonly inventoryHash: string;
   readonly inventoryIsDefault: boolean;
   readonly routerVersion: string;
+  /** Set when the router was loaded with --router. */
+  readonly routerFromSetting: boolean;
   readonly routerIsDefault: boolean;
+  readonly serverAddress: string;
+  readonly serverIsDefault: boolean;
 }
 
 export const NOT_DEFAULT_INVENTORY = "[not the release's default: an inventory file set with --inventory]";
 export const NOT_DEFAULT_ROUTER = "[not the release's default router]";
+export const NOT_DEFAULT_ROUTER_SET = "[not the release's default: a router build set with --router]";
+export const NOT_DEFAULT_SERVER = "[not the release's default: a server address set with --server]";
 
 /** The run's provenance: the startup line on stderr and the last line of every describe_source result. */
 export function provenanceLine(p: ProvenanceFacts): string {
   const inventoryMark = p.inventoryIsDefault ? '' : ` ${NOT_DEFAULT_INVENTORY}`;
-  const routerMark = p.routerIsDefault ? '' : ` ${NOT_DEFAULT_ROUTER}`;
+  const routerMark = p.routerIsDefault ? '' : ` ${p.routerFromSetting ? NOT_DEFAULT_ROUTER_SET : NOT_DEFAULT_ROUTER}`;
+  const serverMark = p.serverIsDefault ? '' : ` ${NOT_DEFAULT_SERVER}`;
   return (
     `Inventory ${p.inventoryId} ${p.inventoryVersion} (canonical hash ${p.inventoryHash})${inventoryMark}; ` +
-    `router ${p.routerVersion}${routerMark}.`
+    `router ${p.routerVersion}${routerMark}; ` +
+    `Socrata server ${p.serverAddress}${serverMark}.`
   );
 }
 
 export const SETTINGS = {
-  usage: 'Usage: civic-ai-tools-mcp [--inventory <path to an inventory file>]',
+  usage:
+    'Usage: civic-ai-tools-mcp [--inventory <path to an inventory file>] [--server <address of a Socrata MCP server>] [--router <path to a router build>]',
   missingValue: (flag: string): string => `The setting ${flag} needs a value.`,
   unknown: (arg: string): string => `Unknown setting: ${arg}.`,
   repeated: (flag: string): string => `The setting ${flag} is given more than once.`,
   inventoryFailed: (reason: string): string => `The inventory file could not be loaded: ${reason}`,
+  routerFailed: (reason: string): string => `The router build set with --router could not be loaded: ${reason}`,
+  serverNotAddress: 'The setting --server needs a full address, such as https://example.org/mcp.',
+  serverScheme: 'The setting --server needs an https address; an http address is accepted only for this machine (localhost).',
+  serverCredential: 'The setting --server takes no user name or password in its address: this version reads no credential.',
 } as const;
