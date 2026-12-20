@@ -313,8 +313,9 @@ export class SocrataClient {
       requestInit: { headers: { 'User-Agent': this.userAgent } },
       reconnectionOptions: { maxRetries: 0, initialReconnectionDelay: 0, maxReconnectionDelay: 0, reconnectionDelayGrowFactor: 1 },
     });
+    // The handshake's requests carry this controller: their time limit or a 429 ends it, with the reason.
+    const controller = new AbortController();
     try {
-      const controller = new AbortController();
       await this.within(controller, () => client.connect(transport, { signal: controller.signal, timeout: this.backstop }));
       const tools: unknown[] = [];
       let cursor: string | undefined;
@@ -334,7 +335,7 @@ export class SocrataClient {
       return { client, transport, contact: { observed, protocolVersion: client.getNegotiatedProtocolVersion() } };
     } catch (err) {
       await this.end(client, transport);
-      throw err;
+      throw controller.signal.aborted ? controller.signal.reason : err;
     }
   }
 
