@@ -1,21 +1,88 @@
-// Every model-facing and person-facing string of the package. Stub: the words arrive with the tools.
+// Every model-facing and person-facing string of the package. Counts arrive as arguments, derived from the
+// inventory file; no string here holds a number (test/words.test.ts).
 
+/** Counts derived from the loaded inventory. */
 export interface InventoryCounts {
+  /** Entries this server can call: the Socrata server and its portal packs. */
   readonly callable: number;
+  /** Of those, the portal packs. */
   readonly packs: number;
+  /** Entries this server does not reach. */
   readonly notReached: number;
 }
 
-export const directoryNotReached = (_c: InventoryCounts): string => '';
+/** The one sentence that names the directory: its servers are not reached. */
+export const directoryNotReached = (c: InventoryCounts): string =>
+  `The inventory's other ${c.notReached} entries are servers from the civic-ai-tools directory; this server does not reach them, and find_source does not return them.`;
 
 export const FIND_TOOL = {
-  title: '',
-  description: (_c: InventoryCounts, _top: number): string => '',
-  query: '',
+  title: 'Find a civic data source',
+  description: (c: InventoryCounts, top: number): string =>
+    `Search the civic-ai-tools inventory of civic data sources for the ones this server can call: ${c.callable} inventory entries, the Socrata server and ${c.packs} portal packs over it, each pack fixed to one Socrata portal. ` +
+    `The search reads each entry's name and description, which name a portal, its place and the kinds of records it publishes, not single datasets: words for one dataset find the portals that may hold it. ` +
+    `Returns up to ${top} entries, best match first, each with its alias, name and one line. ` +
+    `Reads only the inventory file this server carries, and contacts no source. ` +
+    directoryNotReached(c),
+  query: 'A place and the kind of records wanted, in a few words.',
 } as const;
 
-export const DESCRIBE_TOOL = { title: '', description: '', alias: '' } as const;
+export const DESCRIBE_TOOL = {
+  title: 'Describe a civic data source',
+  description:
+    `Describe one entry of the civic-ai-tools inventory by the alias find_source returned: its name, publisher, what it covers, freshness, place, where it runs, who receives a call's arguments and what each states about logging, and its tool names. ` +
+    `Ends with the inventory's id, version and canonical hash and the router's version. Reads only the inventory file this server carries, and contacts no source.`,
+  alias: 'An alias from a find_source result.',
+} as const;
 
+export const FIND_RESULT = {
+  found: (lines: readonly string[]): string =>
+    `Found ${lines.length} inventory ${lines.length === 1 ? 'entry' : 'entries'}, best match first. Call describe_source with an alias for its facts.\n${lines.join('\n')}`,
+  line: (alias: string, name: string, oneLine: string): string => `- ${alias}: ${name}. ${oneLine}`,
+  none:
+    'No inventory entry this server can call matched that search. The search reads entry names and descriptions, which name portals, places and kinds of records, not single datasets: try a place or a kind of record.',
+} as const;
+
+export const DESCRIBE_RESULT = {
+  unknownAlias:
+    'No inventory entry this server can call has that alias, so there is nothing to describe. Call find_source to get an alias.',
+  name: (name: string, alias: string): string => `Name: ${name} (alias ${alias}).`,
+  publisher: (publisher: string): string => `Publisher: ${publisher}.`,
+  publisherInDescription:
+    'Publisher: not a field of this entry; the description on the next line names who publishes the data.',
+  covers: (description: string): string => `What it covers: ${description}`,
+  freshness: (freshness: string): string => `Freshness: ${freshness}`,
+  place: (names: readonly string[], country: string, level: string): string =>
+    names.length > 0
+      ? `Place: ${names.join(', ')} (country ${country}, level ${level}).`
+      : `Place: no place named (country ${country}, level ${level}).`,
+  placeNotStated: 'Place: not stated in the inventory.',
+  runsServer:
+    'Where it runs: a remote Socrata MCP server, at the address this package is set to reach. It sends each query on to the Socrata portal the query names.',
+  runsPack: (baseName: string, baseAlias: string, portal: string, dataset: string | undefined): string =>
+    `Where it runs: through ${baseName} (alias ${baseAlias}), a remote server at the address this package is set to reach, which sends each query on to the portal ${portal}` +
+    (dataset === undefined ? '.' : `, reading its one dataset ${dataset}.`),
+  runsNotStated: 'Where it runs: not stated in the inventory.',
+  receivers: (lines: readonly string[]): string =>
+    `Who receives a call's arguments, in the order the data flows:\n${lines.map((l) => `- ${l}`).join('\n')}`,
+  receiversNotStated: "Who receives a call's arguments: not stated in the inventory.",
+  serverOperator:
+    'The operator of the Socrata MCP server. The inventory states no logging facts for it; it leaves them to that operator\'s own statement.',
+  portalOperator: (portal: string | undefined): string =>
+    `The operator of ${portal === undefined ? 'the portal each query names' : `the portal ${portal}`}. The inventory states no logging facts for it; it leaves them to that operator's own statement.`,
+  otherRole: (role: string): string =>
+    `A holder the inventory names by its role, "${role}". The inventory states no logging facts for it; it leaves them to that holder's own statement.`,
+  statedHolder: (holder: string, keeps: string, retention: string | undefined, readOn: string, url: string): string =>
+    `${holder}. Its statement, read ${readOn}, says it keeps ${keeps}${retention === undefined ? '' : `, for ${retention}`} (${url}).`,
+  keeps: {
+    none: 'nothing',
+    metadata: 'metadata about a request (addresses, times, sizes)',
+    content: "a request's content",
+    'not-stated': 'nothing stated either way',
+  },
+  tools: (names: readonly string[]): string => `Tool names it offers: ${names.join(', ')}.`,
+} as const;
+
+/** Facts for the provenance line, one per setting. */
 export interface ProvenanceFacts {
   readonly inventoryId: string;
   readonly inventoryVersion: string;
@@ -25,8 +92,17 @@ export interface ProvenanceFacts {
   readonly routerIsDefault: boolean;
 }
 
-export function provenanceLine(_p: ProvenanceFacts): string {
-  return '';
+export const NOT_DEFAULT_INVENTORY = "[not the release's default: an inventory file set with --inventory]";
+export const NOT_DEFAULT_ROUTER = "[not the release's default router]";
+
+/** The run's provenance: the startup line on stderr and the last line of every describe_source result. */
+export function provenanceLine(p: ProvenanceFacts): string {
+  const inventoryMark = p.inventoryIsDefault ? '' : ` ${NOT_DEFAULT_INVENTORY}`;
+  const routerMark = p.routerIsDefault ? '' : ` ${NOT_DEFAULT_ROUTER}`;
+  return (
+    `Inventory ${p.inventoryId} ${p.inventoryVersion} (canonical hash ${p.inventoryHash})${inventoryMark}; ` +
+    `router ${p.routerVersion}${routerMark}.`
+  );
 }
 
 export const SETTINGS = {

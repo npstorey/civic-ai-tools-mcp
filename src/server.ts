@@ -1,17 +1,69 @@
 #!/usr/bin/env node
-// The stdio server. Stub: no tool is registered yet, and no startup line is written.
+// The stdio server: find_source and describe_source over the inventory this package carries.
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { McpServer } from '@modelcontextprotocol/server';
+import { McpServer, fromJsonSchema } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { createCatalog, type Catalog } from './catalog.js';
+import { describeSource } from './describe.js';
+import { FIND_TOP, findSources } from './find.js';
+import { byteSize, logConnection, logStartup, logTool } from './log.js';
 import { parseSettings, SettingsError } from './settings.js';
-import { SETTINGS } from './words.js';
+import { DESCRIBE_TOOL, FIND_TOOL, SETTINGS } from './words.js';
 
-export function createServer(catalog: Catalog, _connection: number): McpServer {
-  return new McpServer({ name: catalog.info.name, version: catalog.info.version }, { capabilities: { tools: {} } });
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+
+const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] });
+
+/** One server instance, for one connection, over the process's catalog. */
+export function createServer(catalog: Catalog, connection: number): McpServer {
+  const server = new McpServer({ name: catalog.info.name, version: catalog.info.version }, { capabilities: { tools: { listChanged: false } } });
+  logConnection({ connection });
+
+  server.registerTool(
+    'find_source',
+    {
+      title: FIND_TOOL.title,
+      description: FIND_TOOL.description(catalog.counts, FIND_TOP),
+      inputSchema: fromJsonSchema<{ query: string }>({
+        type: 'object',
+        properties: { query: { type: 'string', description: FIND_TOOL.query } },
+        required: ['query'],
+        additionalProperties: false,
+      }),
+      annotations: READ_ONLY,
+    },
+    (args) => {
+      const out = findSources(catalog, args.query);
+      logTool('find_source', { connection, argBytes: byteSize(args), hits: out.hits, resultBytes: byteSize(out.text) });
+      return text(out.text);
+    },
+  );
+
+  server.registerTool(
+    'describe_source',
+    {
+      title: DESCRIBE_TOOL.title,
+      description: DESCRIBE_TOOL.description,
+      inputSchema: fromJsonSchema<{ alias: string }>({
+        type: 'object',
+        properties: { alias: { type: 'string', description: DESCRIBE_TOOL.alias } },
+        required: ['alias'],
+        additionalProperties: false,
+      }),
+      annotations: READ_ONLY,
+    },
+    (args) => {
+      const out = describeSource(catalog, args.alias);
+      logTool('describe_source', { connection, argBytes: byteSize(args), found: out.found, resultBytes: byteSize(out.text) });
+      return text(out.text);
+    },
+  );
+
+  return server;
 }
 
+/** The stdio entry: read the settings, load the inventory, write the startup line, serve. */
 export function main(argv: readonly string[]): void {
   let catalog: Catalog;
   try {
@@ -22,7 +74,9 @@ export function main(argv: readonly string[]): void {
     process.exitCode = 2;
     return;
   }
-  serveStdio(() => createServer(catalog, 0));
+  logStartup(catalog.provenanceLine);
+  let connections = 0;
+  serveStdio(() => createServer(catalog, (connections += 1)));
 }
 
 function isEntryPoint(): boolean {
