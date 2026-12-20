@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { McpServer, fromJsonSchema } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { createCatalog, type Catalog } from './catalog.js';
+import { endSessionOnExit, SocrataClient } from './client.js';
 import { describeSource } from './describe.js';
 import { FIND_TOP, findSources } from './find.js';
 import { byteSize, logConnection, logStartup, logTool } from './log.js';
@@ -92,6 +93,10 @@ export async function main(argv: readonly string[]): Promise<void> {
     return;
   }
   logStartup(catalog.provenanceLine);
+  // The process's one client to the Socrata server: it opens its connection at the first call that needs it, never
+  // here, and ends its session when the process ends.
+  const client = new SocrataClient({ endpoint: catalog.server, name: catalog.info.name, version: catalog.info.version });
+  endSessionOnExit(client);
   let connections = 0;
   serveStdio(() => createServer(catalog, (connections += 1)));
 }

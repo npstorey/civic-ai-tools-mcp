@@ -204,3 +204,24 @@ test('C4: a request budget refuses requests past it, unsent', async () => {
     await stub.close();
   }
 });
+
+test('C4: the stdio server opens no connection at startup, and its end sends nothing when no session was opened', async () => {
+  const stub = await startStub();
+  try {
+    const child = spawn(process.execPath, [at('dist', 'server.js'), '--server', stub.url], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const exited = new Promise<number | null>((r) => child.on('close', (code) => r(code)));
+    let stdout = '';
+    child.stdout.setEncoding('utf8').on('data', (d: string) => (stdout += d));
+    const send = (m: Record<string, unknown>) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
+    send({ id: 0, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0.0.0' } } });
+    send({ method: 'notifications/initialized' });
+    send({ id: 1, method: 'tools/list' });
+    send({ id: 2, method: 'tools/call', params: { name: 'describe_source', arguments: { alias: 'data_cityofnewyork_us' } } });
+    while (!stdout.includes('"id":2')) await sleep(20);
+    child.stdin.end();
+    assert.equal(await exited, 0);
+    assert.equal(stub.requests.length, 0);
+  } finally {
+    await stub.close();
+  }
+});
