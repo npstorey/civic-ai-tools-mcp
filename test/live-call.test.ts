@@ -65,10 +65,10 @@ test('live-call: one handshake, tools/list, the pins check, one pack call with t
 });
 
 test('live-call: a server that differs from the pins gets no tools/call; the session is still ended; exit 1', async () => {
-  const tools = structuredClone(FIXTURE.tools) as Array<{ name: string; description: string }>;
+  const tools = structuredClone(FIXTURE.tools) as Array<{ name: string; inputSchema: { properties: Record<string, unknown> } }>;
   const first = tools[0];
   assert.ok(first);
-  first.description += ' changed';
+  first.inputSchema.properties.extra = { type: 'string' };
   await withStub({ tools }, async (url, stub) => {
     const { code, stdout } = await run(['--server', url]);
     assert.equal(code, 1);
