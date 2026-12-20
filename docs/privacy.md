@@ -71,6 +71,8 @@ in `src/log.ts` allow nothing else.
   (`src/log.ts`, `logTool`, `logLoad`, `logCall`, `logApproval`).
 - **A request line per request to the Socrata server:** its HTTP method, its JSON-RPC method name from a fixed list,
   its number in the run, its HTTP status and its time (`src/log.ts`, `logUpstream`).
+- **The request count, when the process ends:** the total of requests sent to the Socrata server in the run, and the
+  count per JSON-RPC method name (`src/log.ts`, `logRequestTotals`; written by `src/client.ts`, `endSessionOnExit`).
 - **Never** a question's text, an argument's value, an alias asked for, the form's words, or a result's rows.
   `test/census.test.ts` places a distinct string in a question, an argument and a result, and finds it in no log line
   and no file.

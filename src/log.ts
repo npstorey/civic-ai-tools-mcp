@@ -51,9 +51,22 @@ export function logTool(tool: ToolName, f: LogFields): void {
   write(`tool name=${tool}${fields(f)}`);
 }
 
-/** One request to the Socrata server, when it ends: its methods, its count, status and time. */
+/** The run's requests to the Socrata server so far, by JSON-RPC method name. */
+const requestsByRpc = new Map<RpcName, number>();
+
+/** One request to the Socrata server, when it ends: its methods, its count, status and time. It is added to the
+ *  run's tally, which `logRequestTotals` writes. */
 export function logUpstream(method: HttpMethod, rpc: RpcName, f: LogFields): void {
+  requestsByRpc.set(rpc, (requestsByRpc.get(rpc) ?? 0) + 1);
   write(`upstream method=${method} rpc=${rpc}${fields(f)}`);
+}
+
+/** The run's request count, once, when the process ends: the total of requests sent to the Socrata server and the
+ *  count per JSON-RPC method name (`rpc.<name>`, from the fixed set), in the order first sent. A run that sent
+ *  nothing writes `total=0`. */
+export function logRequestTotals(): void {
+  const total = [...requestsByRpc.values()].reduce((a, b) => a + b, 0);
+  write(`requests total=${total}${fields(Object.fromEntries([...requestsByRpc].map(([rpc, n]) => [`rpc.${rpc}`, n])))}`);
 }
 
 /** The byte length of a value's JSON, or of a string itself. */

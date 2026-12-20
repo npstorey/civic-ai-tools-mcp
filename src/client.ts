@@ -17,7 +17,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { ObservedBase } from '@typedstandards/civic-typed-router';
-import { logUpstream, type HttpMethod, type RpcName } from './log.js';
+import { logRequestTotals, logUpstream, type HttpMethod, type RpcName } from './log.js';
 import { CLIENT } from './words.js';
 
 /** Requests in flight at once from this process, at most. */
@@ -447,15 +447,18 @@ function httpStatusOf(err: unknown): number | undefined {
 
 /**
  * Ends the client's session when the process ends: when stdin closes (the host closed the connection), and on
- * SIGINT or SIGTERM. After the session's end, a signal is raised again with its default action, so the process
- * exits as the signal asks.
+ * SIGINT or SIGTERM. Once the session's end is done, the run's request count is logged (`logRequestTotals`). After
+ * that, a signal is raised again with its default action, so the process exits as the signal asks.
  */
 export function endSessionOnExit(client: Pick<SocrataClient, 'close'>, stdin: NodeJS.ReadableStream = process.stdin): void {
   let ending = false;
   const end = (then: () => void): void => {
     if (ending) return;
     ending = true;
-    void client.close().finally(then);
+    void client.close().finally(() => {
+      logRequestTotals();
+      then();
+    });
   };
   stdin.once('end', () => end(() => undefined));
   stdin.once('close', () => end(() => undefined));
