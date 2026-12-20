@@ -177,8 +177,8 @@ export const CALL = {
     `This result was cut at ${limit} characters, so it ends mid-way and is not complete. Ask for fewer rows or fewer columns.`,
 } as const;
 
-/** How long an approval lasts. */
-export const APPROVAL_SCOPE = 'for this question';
+/** How long an approval lasts (G1 D1): the life of the server's process, which the app starts and ends. */
+export const APPROVAL_SCOPE = 'until the app is closed (in Claude Code, until it exits)';
 
 export const LOAD_TOOL = {
   title: 'Load a civic data source (asks the person first)',
@@ -230,15 +230,19 @@ export const LOAD = {
   byEarlier: `It was approved earlier; the approval lasts ${APPROVAL_SCOPE}.`,
   alreadyLoaded: (alias: string): string =>
     `${alias} is already loaded, so nothing was sent. Its tools and its guidance are unchanged: they are in the earlier load_source result. Its approval lasts ${APPROVAL_SCOPE}.`,
-  declined: (alias: string, _base: { readonly alias: string; readonly name: string } | undefined): string =>
-    `${alias} is unavailable for this question, so nothing was loaded. Do not call load_source for it again. ` +
-    'In your answer, say what could not be checked without it.',
+  declined: (alias: string, base: { readonly alias: string; readonly name: string } | undefined): string =>
+    `${alias} is unavailable: the person declined it, so nothing was loaded and nothing was sent to it. ` +
+    `Do not call load_source for it again unless the person asks you to` +
+    (base === undefined ? '. ' : `, and do not load ${base.alias} (${base.name}), the server it runs on, to reach the same portal. `) +
+    `In your answer, say what could not be checked without it. An approval, if the person gives one later, lasts ${APPROVAL_SCOPE}.`,
   cancelled: (alias: string): string =>
-    `${alias} is unavailable for this question, because no answer about it arrived in time or the reader could not be asked. ` +
-    'Do not call load_source for it again. In your answer, say what could not be checked without it.',
-  noAnswer: (alias: string, _seconds: number): string =>
-    `${alias} is unavailable for this question, because no answer about it arrived in time or the reader could not be asked. ` +
-    'Do not call load_source for it again. In your answer, say what could not be checked without it.',
+    `${alias} is unavailable: the person closed the approval form without answering, so nothing was loaded and nothing was sent to it. ` +
+    'Do not call load_source for it again unless the person asks you to. ' +
+    `In your answer, say what could not be checked without it. An approval, if the person gives one later, lasts ${APPROVAL_SCOPE}.`,
+  noAnswer: (alias: string, seconds: number): string =>
+    `${alias} is unavailable: no valid answer to the approval form arrived within ${seconds} seconds, so nothing was loaded and nothing was sent to it. An answer given later counts as no answer. ` +
+    'Do not call load_source for it again unless the person asks you to. ' +
+    `In your answer, say what could not be checked without it. An approval, if the person gives one later, lasts ${APPROVAL_SCOPE}.`,
   needsAllow: (alias: string, server: { readonly alias: string; readonly name: string }): string =>
     `${alias} was not loaded, and nothing was sent to it: this client cannot show the approval form, and this server's configuration does not allow this source. ` +
     `To allow it, the person adds one of these to this server's arguments in their MCP configuration and restarts the app: ` +
