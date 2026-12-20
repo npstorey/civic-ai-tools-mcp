@@ -8,13 +8,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolveAllow } from '../dist/approval.js';
 import { createCatalog } from '../dist/catalog.js';
-import { SocrataClient } from '../dist/client.js';
+import type { ObservedBase } from '@typedstandards/civic-typed-router';
+import { ClientError, SocrataClient } from '../dist/client.js';
+import type { LoadContext } from '../dist/load.js';
 import { packFilterOf } from '../dist/pack-filter.js';
 import { createRuntime } from '../dist/server.js';
-import { LOAD } from '../dist/words.js';
+import { CLIENT, LOAD } from '../dist/words.js';
 import { at } from './root.js';
 import { connect } from './mcp.js';
-import { startStub } from './stub.js';
+import { FIXTURE, startStub } from './stub.js';
 
 const pkg = JSON.parse(readFileSync(at('package.json'), 'utf8')) as { name: string; version: string };
 const PORTAL_PACK = 'data_cityofnewyork_us';
@@ -79,4 +81,59 @@ test('P5 C5c: the load result says answers carry no signed record yet, and the w
   assert.equal(LOAD.noRecord, NO_RECORD);
   const texts = await loadTexts([PORTAL_PACK, 'socrata']);
   for (const [alias, text] of texts) assert.ok(text.includes(NO_RECORD), `${alias}: the load result carries the no-record sentence`);
+});
+
+// G3 D3: when the Socrata server's guidance cannot be read, the load still loads, and the guidance heading says the
+// text is the router's built-in guidance, not the server's.
+const FALLBACK = "the router's built-in guidance, because the Socrata server's guidance could not be read";
+
+/** A client whose first contact matches the pins and whose guidance request fails with `failure`. */
+function failingGuidanceClient(failure: ClientError): LoadContext['client'] {
+  return {
+    firstContact: async () => ({
+      observed: { serverName: FIXTURE.serverInfo.name, serverVersion: FIXTURE.serverInfo.version, tools: FIXTURE.tools as ObservedBase['tools'] },
+      protocolVersion: '2025-06-18',
+    }),
+    callTool: async () => {
+      throw new Error('not used');
+    },
+    getPrompt: async () => {
+      throw failure;
+    },
+  };
+}
+
+const GUIDANCE_FAILURES: readonly ClientError[] = [
+  new ClientError('busy', CLIENT.busy(undefined)),
+  new ClientError('time-limit', CLIENT.timeLimit(45)),
+  new ClientError('http', CLIENT.http(500)),
+];
+
+for (const failure of GUIDANCE_FAILURES) {
+  test(`G3 D3: guidance that could not be read (${failure.failure}) loads, headed as the router's built-in guidance`, async () => {
+    const catalog = createCatalog({});
+    for (const alias of ['socrata', PORTAL_PACK, DATASET_PACK]) {
+      const runtime = createRuntime(catalog, { client: failingGuidanceClient(failure), allow: resolveAllow([alias], catalog) });
+      const c = await connect(runtime, { era: 'legacy' });
+      try {
+        const r = await c.call('load_source', { alias });
+        assert.equal(r.isError, false, `${alias}: ${r.text}`);
+        assert.ok(r.text.startsWith(`Loaded ${alias} `), r.text.slice(0, 200));
+        assert.ok(runtime.state.loaded.has(alias), `${alias} is loaded`);
+        assert.ok(!r.text.includes(LOAD.guidanceHeading(alias)), `${alias}: not headed as the server's guidance`);
+        assert.ok(r.text.includes(`GUIDANCE for ${alias}: ${FALLBACK}`), `${alias}: ${r.text.slice(r.text.indexOf('GUIDANCE'), r.text.indexOf('GUIDANCE') + 200)}`);
+        assert.ok(!r.text.includes("The Socrata server's guidance below"), `${alias}: the pack intro does not call it the server's`);
+      } finally {
+        await c.close();
+      }
+    }
+  });
+}
+
+test('G3 D3: guidance read from the server keeps the heading that says it is the server\'s', async () => {
+  const texts = await loadTexts(['socrata', PORTAL_PACK]);
+  for (const [alias, text] of texts) {
+    assert.ok(text.includes(LOAD.guidanceHeading(alias)), alias);
+    assert.ok(!text.includes(FALLBACK), alias);
+  }
 });
