@@ -7,10 +7,14 @@
 //
 // - FILL. A `get_data` call that omits `portal` (or a pinned `dataset_id`) is given the pack's value.
 // - REFUSE. A `get_data` call whose `portal` or `domain` names another portal, or whose `dataset_id` names another
-//   dataset, is refused unsent. So is a `fetch` whose identifier is outside the pack's pattern; for a pack whose
-//   `fetch` states no pattern, a `fetch` whose identifier names another portal, or names none.
-// - FILL A FETCH. For a pack whose `fetch` states no pattern, a bare dataset id (a four-by-four) is a fetch whose
-//   portal was omitted: it is sent as `dataset:<portal>:<id>`, since the server reads a bare id on its own portal.
+//   dataset, is refused unsent. So is a `fetch` whose identifier is outside the pack's pattern.
+// - ONE READING. For a pack whose `fetch` states no pattern, an identifier is sent only in a form that names the
+//   pack's portal however it is read: `dataset:<portal>:<dataset id>` or `record:<portal>:<dataset id>:<row id>`,
+//   with the prefix as written here, the portal equal to the pack's, and the dataset id a four-by-four. Every other
+//   form (a URL, `<host>:<id>`, a prefix in another case) is refused unsent, whatever portal it seems to name: the
+//   rule does not depend on how the server parses a form.
+// - FILL A FETCH. For such a pack, a bare dataset id (a four-by-four) is a fetch whose portal was omitted: it is sent
+//   as `dataset:<portal>:<id>`.
 import type { CivicManifestEntry } from '@typedstandards/civic-typed-router';
 
 export interface PackFilter {
@@ -59,45 +63,30 @@ export function packFilterOf(entry: CivicManifestEntry): PackFilter | undefined 
 
 const omitted = (value: unknown): boolean => value === undefined || value === null || value === '';
 
-/** A value given in a portal-bearing argument, as the server reads it; `undefined` when none is named. */
-function portalValue(value: unknown): string | undefined {
-  if (value === undefined || value === null) return undefined;
-  const text = normalize(String(value));
-  return text === '' ? undefined : text;
-}
-
-function urlHost(candidate: string): string | undefined {
-  try {
-    const host = new URL(candidate).hostname;
-    return host === '' ? undefined : host.toLowerCase();
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * The portal a `fetch` identifier names, or `undefined` when it names none, read in the order the Socrata server
- * reads one: a `dataset:<portal>:…` or `record:<portal>:…` prefix; then a URL, as given or with `https://` in front
- * when it carries a path; then `<host>:<dataset>` where the first part looks like a host.
- */
-export function portalNamedByFetchId(id: unknown): string | undefined {
-  if (typeof id !== 'string') return undefined;
-  const trimmed = id.trim();
-  if (trimmed === '') return undefined;
-  if (trimmed.startsWith('dataset:') || trimmed.startsWith('record:')) return portalValue(trimmed.split(':')[1]);
-  const host = urlHost(trimmed) ?? (trimmed.includes('/') ? urlHost(`https://${trimmed}`) : undefined);
-  if (host !== undefined) return host;
-  const parts = trimmed.split(':');
-  if (parts.length === 2 && (parts[0]?.includes('.') === true || parts[0]?.includes('localhost') === true)) return portalValue(parts[0]);
-  return undefined;
-}
-
 /** A bare Socrata dataset id: two groups of four letters or digits. */
 const FOUR_BY_FOUR = /^[a-z0-9]{4}-[a-z0-9]{4}$/i;
 
+/**
+ * The identifier to send for a `fetch` through a pack whose `fetch` states no pattern, or `undefined` when it is
+ * refused. The identifier is trimmed (as the server trims it), then must be exactly `dataset:<portal>:<dataset id>`
+ * or `record:<portal>:<dataset id>:<row id>` with the pack's portal, or a bare dataset id, which becomes
+ * `dataset:<portal>:<id>`.
+ */
+export function fetchIdFor(portal: string, id: unknown): { readonly id: string; readonly filled: boolean } | undefined {
+  if (typeof id !== 'string') return undefined;
+  const trimmed = id.trim();
+  if (FOUR_BY_FOUR.test(trimmed)) return { id: `dataset:${portal}:${trimmed}`, filled: true };
+  const parts = trimmed.split(':');
+  const [kind, named, dataset, row] = parts;
+  if (named !== portal || dataset === undefined || !FOUR_BY_FOUR.test(dataset)) return undefined;
+  if (kind === 'dataset' && parts.length === 3) return { id: trimmed, filled: false };
+  if (kind === 'record' && parts.length === 4 && row !== undefined && row !== '') return { id: trimmed, filled: false };
+  return undefined;
+}
+
 export type FilterOutcome =
   | { readonly ok: true; readonly args: Record<string, unknown>; readonly filled: readonly string[] }
-  | { readonly ok: false; readonly namesNoPortal?: true };
+  | { readonly ok: false; readonly fetchForms?: true };
 
 /** Applies a pack's filter to a call of its base tool `upstream`: the arguments to send, with the pack's values filled
  *  in, or a refusal. `args` is not changed. */
@@ -124,12 +113,10 @@ export function applyPackFilter(filter: PackFilter, upstream: string, args: Read
     if (filter.idPattern !== undefined) {
       return new RegExp(filter.idPattern).test(String(out.id ?? '')) ? { ok: true, args: out, filled } : { ok: false };
     }
-    const named = portalNamedByFetchId(out.id);
-    if (named !== undefined) return named === filter.portal ? { ok: true, args: out, filled } : { ok: false };
-    const bare = typeof out.id === 'string' ? out.id.trim() : '';
-    if (!FOUR_BY_FOUR.test(bare)) return { ok: false, namesNoPortal: true };
-    out.id = `dataset:${filter.portal}:${bare}`;
-    filled.push('id');
+    const sent = fetchIdFor(filter.portal, out.id);
+    if (sent === undefined) return { ok: false, fetchForms: true };
+    out.id = sent.id;
+    if (sent.filled) filled.push('id');
     return { ok: true, args: out, filled };
   }
   // A pack offers only get_data and fetch; any other tool of its base is outside it.

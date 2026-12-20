@@ -139,7 +139,7 @@ export async function callTool(ctx: CallContext, name: unknown, args: unknown): 
     const outcome = applyPackFilter(filter, resolved.upstreamName, callArgs);
     if (!outcome.ok) {
       const refused = CALL.packRefused(filter.portal, filter.datasetId);
-      return done('pack-refused', refusal(outcome.namesNoPortal === true ? `${refused} ${CALL.fetchForms(filter.portal)}` : refused));
+      return done('pack-refused', refusal(outcome.fetchForms === true ? `${refused} ${CALL.fetchForms(filter.portal)}` : refused));
     }
     toSend = outcome.args;
     filled = outcome.filled.length;

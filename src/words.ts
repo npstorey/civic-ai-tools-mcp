@@ -165,7 +165,7 @@ export const CALL = {
     `This call names a portal, dataset or identifier outside what its source reads, so it was not sent. The source reads only the portal ${portal}` +
     (dataset === undefined ? '.' : `, and in it only the dataset ${dataset}.`),
   fetchForms: (portal: string): string =>
-    `A fetch identifier names the portal: dataset:${portal}:<dataset id>, or record:${portal}:<dataset id>:<row id>.`,
+    `A fetch identifier is sent only in one of these forms: dataset:${portal}:<dataset id>, record:${portal}:<dataset id>:<row id>, or a bare dataset id, which is read on ${portal}.`,
   pinsDiffer: (host: string, differences: readonly string[]): string =>
     `The Socrata server at ${host} differs from the server this source was checked against, so the call was not sent. Differences: ${differences.join('; ')}.`,
   pinDifference: (member: string, pinned: string, observed: string | undefined): string =>
