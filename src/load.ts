@@ -3,7 +3,8 @@
 // a pack's portal rule, the citation, the run's provenance line, the guidance), then the tools' full names, then
 // their schemas. A source already loaded is named and nothing is sent.
 //
-// A pack's guidance is composed as the website composes it for a run locked to one portal: the Socrata server's
+// The guidance is the Socrata server's skill-guidance prompt in its local variant (modality "local"), where the router
+// asks for the web one. A pack's guidance is composed as the website composes it for a run locked to one portal: the Socrata server's
 // guidance block for that portal (with the portal's own section), then the router's lock section, both naming the
 // pack's own tools. The served text is the server's, for every portal; the lock section, last, says what of it does
 // not apply. A line that would name a tool the pack does not offer is left out.
@@ -25,6 +26,10 @@ export interface LoadContext extends CallContext {
 }
 
 const text = (t: string, isError = false): CallToolResult => ({ content: [{ type: 'text', text: t }], ...(isError ? { isError: true } : {}) });
+
+/** The Socrata server's guidance prompt, and the variant this package asks for: the one for local clients. */
+const GUIDANCE_PROMPT = 'skill-guidance';
+const GUIDANCE_MODALITY = 'local';
 
 /** A tool name no source offers: a line of composed guidance that names it is left out. */
 const NOT_OFFERED = '\u{E000}not-offered\u{E000}';
@@ -53,8 +58,9 @@ export async function composeGuidance(ctx: LoadContext, entry: CivicManifestEntr
   const guidance: CivicGuidanceContext = {
     ...(portal === undefined ? {} : { portal }),
     publicationHost: null,
+    // The router asks for the web variant; this package runs in a local client, so it asks for the local one.
     fetchPrompt: async (name, args) => {
-      const served = await ctx.client.getPrompt(name, args);
+      const served = await ctx.client.getPrompt(name, name === GUIDANCE_PROMPT ? { ...args, modality: GUIDANCE_MODALITY } : args);
       fetched = true;
       return served;
     },
