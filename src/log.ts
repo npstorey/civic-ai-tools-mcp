@@ -1,0 +1,40 @@
+// Logs: stderr only, one line per event. Names and sizes, never a query's text, an argument's value or a result.
+// The field types hold that line: a tool event carries a tool name from a fixed set and numbers or booleans.
+
+/** The tools a log line may name. */
+export type ToolName = 'find_source' | 'describe_source';
+
+/** A size or a count, or a yes/no fact. No string field: a string could carry a value. */
+export type LogFields = Readonly<Record<string, number | boolean>>;
+
+const PREFIX = `civic-ai-tools-mcp pid=${process.pid}`;
+
+function write(line: string): void {
+  process.stderr.write(`${PREFIX} ${line}\n`);
+}
+
+function fields(f: LogFields): string {
+  return Object.entries(f)
+    .map(([k, v]) => ` ${k}=${String(v)}`)
+    .join('');
+}
+
+/** The startup line: the run's provenance (`provenanceLine`), which names files and versions, never a request. */
+export function logStartup(provenance: string): void {
+  write(`startup ${provenance}`);
+}
+
+/** A new connection's server instance. */
+export function logConnection(f: LogFields): void {
+  write(`connection${fields(f)}`);
+}
+
+/** One tool call: the tool's name, and sizes and counts. */
+export function logTool(tool: ToolName, f: LogFields): void {
+  write(`tool name=${tool}${fields(f)}`);
+}
+
+/** The byte length of a value's JSON, or of a string itself. */
+export function byteSize(value: unknown): number {
+  return Buffer.byteLength(typeof value === 'string' ? value : (JSON.stringify(value) ?? ''), 'utf8');
+}

@@ -1,0 +1,4 @@
+Found 3 inventory entries, best match first. Call describe_source with an alias for its facts.
+- socrata: Socrata MCP Server. Socrata open data portals: records that cities and states publish, such as 311 requests, building permits, inspections, crime, housing violations, payroll, licenses and transit ridership.
+- data_cityofnewyork_us: NYC Open Data Portal. Open data that the City of New York publishes on its Socrata portal, NYC Open Data Portal (data.cityofnewyork.us): the portal's catalog of datasets, searched and queried with the portal fixed to data.cityofnewyork.us.
+- nyc_record: NYC City Record. Notices in The City Record, New York City's official journal, since 2015: procurement solicitations, awards and intent-to-award notices, public hearings and comment periods, and other agency notices, by agency, notice type, keyword and publication date.

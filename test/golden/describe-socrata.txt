@@ -1,0 +1,11 @@
+Name: Socrata MCP Server (alias socrata).
+Publisher: npstorey.
+What it covers: Socrata open data portals: records that cities and states publish, such as 311 requests, building permits, inspections, crime, housing violations, payroll, licenses and transit ridership. Covers NYC, Chicago, SF, Seattle, LA, state portals such as data.ny.gov, and hundreds of other portals. Cannot reach Boston's city data, and returns only the datasets each portal's publisher posts, so it is not the source for census demographics.
+Freshness: Live: queries reach the portal when they are made (a row fetched by its ID may be reused for up to five minutes); each dataset updates on its publisher's schedule.
+Place: no place named (country multiple, level multiple).
+Where it runs: a remote Socrata MCP server, at the address this package is set to reach. It sends each query on to the Socrata portal the query names.
+Who receives a call's arguments, in the order the data flows:
+- The operator of the Socrata MCP server. The inventory states no logging facts for it; it leaves them to that operator's own statement.
+- The operator of the portal each query names. The inventory states no logging facts for it; it leaves them to that operator's own statement.
+Tool names it offers: socrata__get_data, socrata__search, socrata__fetch.
+Inventory civic 2026-12-10.2 (canonical hash 46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934); router 0.13.1.

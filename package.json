@@ -7,6 +7,9 @@
   "engines": {
     "node": ">=22"
   },
+  "bin": {
+    "civic-ai-tools-mcp": "dist/server.js"
+  },
   "files": [
     "dist",
     "inventory/civic-inventory.json",
@@ -21,6 +24,7 @@
     "test": "node --test dist-test/*.test.js"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
     "@typedstandards/civic-typed-router": "0.13.1"
   },
   "devDependencies": {

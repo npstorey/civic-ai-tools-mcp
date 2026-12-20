@@ -1,0 +1,1 @@
+No inventory entry this server can call matched that search. The search reads entry names and descriptions, which name portals, places and kinds of records, not single datasets: try a place or a kind of record.
