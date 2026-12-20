@@ -1,14 +1,20 @@
 // C5: the package's words. Every string literal in src/words.ts holds no number, the tool words say "inventory"
 // and give the counts derived from the file, "directory" appears only in the sentence that says its servers are
-// not reached, and no word names a client.
+// not reached, and no word names a client other than Claude Code. P4: the approval and outcome words (D1, D2) and the
+// pack guidance's portal.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { createCatalog } from '../dist/catalog.js';
 import { FIND_TOP } from '../dist/find.js';
-import { DESCRIBE_TOOL, DIRECTORY_NOT_REACHED, FIND_TOOL, notCallable } from '../dist/words.js';
+import { SocrataClient } from '../dist/client.js';
+import { composeGuidance } from '../dist/load.js';
+import { packFilterOf } from '../dist/pack-filter.js';
+import { createRuntime } from '../dist/server.js';
+import { APPROVAL_FORM, APPROVAL_SCOPE, DESCRIBE_TOOL, DIRECTORY_NOT_REACHED, FIND_TOOL, LOAD, LOAD_TOOL, notCallable } from '../dist/words.js';
 import { at } from './root.js';
+import { startStub } from './stub.js';
 
 interface Literal {
   readonly text: string;
@@ -87,7 +93,73 @@ test('C5: the tool words say "inventory" and give the counts derived from the fi
   assert.match(DESCRIBE_TOOL.description, /inventory/);
 });
 
-test('C5: no word names a client', () => {
+test('C5 (P4: Claude Code only): no word names a client other than Claude Code', () => {
   const clients = /claude|cursor|vs ?code|visual studio|desktop|copilot|chatgpt|windsurf|zed\b/i;
-  assert.deepEqual(literals().filter((l) => clients.test(l.text)), []);
+  assert.deepEqual(literals().filter((l) => clients.test(l.text.replaceAll('Claude Code', ''))), []);
+  assert.ok(literals().some((l) => l.text.includes('Claude Code')), 'the approval scope names Claude Code');
+});
+
+test('P4 words: no word says an approval lasts "for this question"', () => {
+  assert.deepEqual(literals().filter((l) => /for this question/i.test(l.text)), []);
+});
+
+test('P4 words (D1): the approval scope is the life of the app, and every approval and outcome text names it', () => {
+  assert.equal(APPROVAL_SCOPE, 'until the app is closed (in Claude Code, until it exits)');
+  const base = { alias: 'socrata', name: 'Socrata MCP server' };
+  const texts = [
+    LOAD_TOOL.description,
+    APPROVAL_FORM.choices(60),
+    APPROVAL_FORM.boxDescription(base.name, 'host.example'),
+    LOAD.byForm,
+    LOAD.byFormServer(base.name),
+    LOAD.byAllow('--allow socrata'),
+    LOAD.byEarlier,
+    LOAD.alreadyLoaded('a'),
+    LOAD.declined('a', base),
+    LOAD.declined('a', undefined),
+    LOAD.cancelled('a'),
+    LOAD.noAnswer('a', 60),
+  ];
+  for (const t of texts) assert.ok(t.includes(APPROVAL_SCOPE), t);
+});
+
+test('P4 words (D2): the declined text for a pack names its base server and says not to load it for the same portal', () => {
+  const text = LOAD.declined('data_cityofnewyork_us', { alias: 'socrata', name: 'Socrata MCP server' });
+  assert.ok(text.includes('do not load socrata (Socrata MCP server), the server it runs on, to reach the same portal'), text);
+  assert.ok(text.includes('Do not call load_source for it again'), text);
+  assert.doesNotMatch(LOAD.declined('socrata', undefined), /the server it runs on/);
+});
+
+test('P4 words: decline, cancel and no answer each have their own text, and each says nothing was sent', () => {
+  const texts = [LOAD.declined('a', undefined), LOAD.cancelled('a'), LOAD.noAnswer('a', 60), LOAD.needsAllow('a', { alias: 's', name: 'S' })];
+  assert.equal(new Set(texts).size, texts.length);
+  for (const t of texts) assert.match(t, /nothing was sent/, t);
+});
+
+test('P4 words: the pack guidance names no other portal on a line that names the pack\'s tools', async () => {
+  const stub = await startStub();
+  const catalog = createCatalog({ server: stub.url });
+  const client = new SocrataClient({ endpoint: catalog.server, name: 'test', version: '0.0.0' });
+  const runtime = createRuntime(catalog, { client });
+  try {
+    for (const entry of catalog.byAlias.values()) {
+      if (entry.base === undefined) continue;
+      const portal = packFilterOf(entry)?.portal;
+      assert.ok(portal !== undefined, `${entry.alias}: a portal`);
+      const { text } = await composeGuidance(runtime, entry);
+      const toolName = new RegExp(`\\b${entry.alias}__\\w+`);
+      const otherPortal = /(?<![\w.-])(?:[a-z0-9-]+\.)+(?:gov|org|us|com|net|io)(?![\w-])/gi;
+      const lines = text.split('\n').filter((line) => toolName.test(line));
+      assert.ok(lines.length > 0, `${entry.alias}: the guidance names its tools`);
+      for (const line of lines) {
+        const own: string = portal ?? '';
+        const named: string[] = (line.match(otherPortal) ?? []).filter((d: string) => d.toLowerCase() !== own.toLowerCase());
+        assert.deepEqual(named, [], `${entry.alias}: ${line}`);
+      }
+      assert.doesNotMatch(text, /\bsocrata__(get_data|fetch|search)\b/, entry.alias);
+    }
+  } finally {
+    await client.close();
+    await stub.close();
+  }
 });

@@ -1,25 +1,54 @@
-// C1: golden outputs of the built server, over the in-memory transport.
+// C1, AC1: golden outputs of the built server, over the in-memory transport.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertGolden, callText, openSession } from './session.js';
+import { createCatalog } from '../dist/catalog.js';
+import { SocrataClient } from '../dist/client.js';
+import { createRuntime } from '../dist/server.js';
+import { assertGolden, callText, openSession, type Session } from './session.js';
+import { startStub } from './stub.js';
 
-test('C1: tools/list is exactly find_source and describe_source, byte-identical across two connections', async () => {
-  const a = await openSession();
-  const b = await openSession();
-  const first = JSON.stringify(await a.request('tools/list'), null, 2) + '\n';
-  const second = JSON.stringify(await b.request('tools/list'), null, 2) + '\n';
-  await a.close();
-  await b.close();
-  assert.equal(first, second);
-  const listed: unknown = JSON.parse(first);
-  assert.ok(typeof listed === 'object' && listed !== null && 'tools' in listed && Array.isArray(listed.tools));
-  const tools = listed.tools as Array<{ name: string; annotations?: Record<string, unknown> }>;
-  assert.deepEqual(tools.map((t) => t.name), ['find_source', 'describe_source']);
-  for (const t of tools) {
-    assert.equal(t.annotations?.readOnlyHint, true, `${t.name} read-only`);
-    assert.equal(t.annotations?.openWorldHint, false, `${t.name} closed-world`);
+test('AC1: tools/list is exactly the four tools, byte-identical before and after a load and a call, and across connections', async () => {
+  const stub = await startStub();
+  const catalog = createCatalog({ server: stub.url });
+  const client = new SocrataClient({ endpoint: catalog.server, name: 'test', version: '0.0.0' });
+  const runtime = createRuntime(catalog, { client, allow: { sources: new Set(['data_cityofnewyork_us']), servers: new Set() } });
+  try {
+    const a = await openSession(catalog, runtime);
+    const list = async (s: Session): Promise<string> => JSON.stringify(await s.request('tools/list'), null, 2) + '\n';
+    const before = await list(a);
+    const loaded = await callText(a, 'load_source', { alias: 'data_cityofnewyork_us' });
+    assert.match(loaded, /^Loaded data_cityofnewyork_us /);
+    await callText(a, 'call_tool', { name: 'data_cityofnewyork_us__get_data', arguments: { type: 'query', dataset_id: '43nn-pn8j' } });
+    assert.equal(stub.count('tools/call'), 1, 'the call reached the stub');
+    const after = await list(a);
+    const b = await openSession(catalog, runtime);
+    const other = await list(b);
+    const fresh = await openSession();
+    const unloaded = await list(fresh);
+    await a.close();
+    await b.close();
+    await fresh.close();
+    assert.equal(after, before);
+    assert.equal(other, before);
+    assert.equal(unloaded, before);
+    const listed: unknown = JSON.parse(before);
+    assert.ok(typeof listed === 'object' && listed !== null && 'tools' in listed && Array.isArray(listed.tools));
+    const tools = listed.tools as Array<{ name: string; annotations?: Record<string, unknown> }>;
+    assert.deepEqual(tools.map((t) => t.name), ['find_source', 'describe_source', 'load_source', 'call_tool']);
+    for (const t of tools.slice(0, 2)) {
+      assert.equal(t.annotations?.readOnlyHint, true, `${t.name} read-only`);
+      assert.equal(t.annotations?.openWorldHint, false, `${t.name} closed-world`);
+    }
+    for (const t of tools.slice(2)) {
+      assert.equal(t.annotations?.readOnlyHint, false, `${t.name} reaches a server`);
+      assert.equal(t.annotations?.destructiveHint, false, `${t.name} changes nothing`);
+      assert.equal(t.annotations?.openWorldHint, true, `${t.name} open-world`);
+    }
+    assertGolden('tools-list.json', before);
+  } finally {
+    await client.close();
+    await stub.close();
   }
-  assertGolden('tools-list.json', first);
 });
 
 const FIND = [
