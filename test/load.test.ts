@@ -456,6 +456,38 @@ test('The form: Accept, Decline, one optional box unticked by default, no requir
   }
 });
 
+// G2 D1: the form's "What it is" line is the description's first sentence; the form has no Publisher line. The NYC
+// pack's first sentence holds a domain twice, once mid-sentence and once at its end.
+const FIRST_SENTENCES: ReadonlyArray<readonly [string, string]> = [
+  [
+    PACK,
+    "Open data that the City of New York publishes on its Socrata portal, NYC Open Data Portal (data.cityofnewyork.us): the portal's catalog of datasets, searched and queried with the portal fixed to data.cityofnewyork.us.",
+  ],
+  [
+    SERVER,
+    'Socrata open data portals: records that cities and states publish, such as 311 requests, building permits, inspections, crime, housing violations, payroll, licenses and transit ridership.',
+  ],
+];
+
+for (const [alias, first] of FIRST_SENTENCES) {
+  test(`The form (D1): for ${alias}, "What it is" is the description's first sentence, and there is no Publisher line`, async () => {
+    const s = await setup();
+    try {
+      const description = s.catalog.byAlias.get(alias)?.description ?? '';
+      assert.ok(description.startsWith(`${first} `), `the inventory's description begins with the sentence: ${description}`);
+      const c = await s.open({ era: 'modern', answer: decline });
+      await c.call('load_source', { alias });
+      const lines = (c.forms[0]?.message ?? '').split('\n');
+      assert.ok(lines.includes(APPROVAL_FORM.whatItIs(first)), lines.join('\n'));
+      assert.deepEqual(lines.filter((l) => l.startsWith('Publisher:')), []);
+      const rest = description.slice(first.length + 1);
+      assert.ok(!(c.forms[0]?.message ?? '').includes(rest), 'the rest of the description is not on the form');
+    } finally {
+      await s.done();
+    }
+  });
+}
+
 test('load_source: an alias no callable entry has is refused, zero requests, no form', async () => {
   const s = await setup();
   try {
