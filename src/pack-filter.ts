@@ -8,7 +8,9 @@
 // - FILL. A `get_data` call that omits `portal` (or a pinned `dataset_id`) is given the pack's value.
 // - REFUSE. A `get_data` call whose `portal` or `domain` names another portal, or whose `dataset_id` names another
 //   dataset, is refused unsent. So is a `fetch` whose identifier is outside the pack's pattern; for a pack whose
-//   `fetch` states no pattern, a `fetch` whose identifier does not name the pack's portal.
+//   `fetch` states no pattern, a `fetch` whose identifier names another portal, or names none.
+// - FILL A FETCH. For a pack whose `fetch` states no pattern, a bare dataset id (a four-by-four) is a fetch whose
+//   portal was omitted: it is sent as `dataset:<portal>:<id>`, since the server reads a bare id on its own portal.
 import type { CivicManifestEntry } from '@typedstandards/civic-typed-router';
 
 export interface PackFilter {
@@ -90,9 +92,12 @@ export function portalNamedByFetchId(id: unknown): string | undefined {
   return undefined;
 }
 
+/** A bare Socrata dataset id: two groups of four letters or digits. */
+const FOUR_BY_FOUR = /^[a-z0-9]{4}-[a-z0-9]{4}$/i;
+
 export type FilterOutcome =
   | { readonly ok: true; readonly args: Record<string, unknown>; readonly filled: readonly string[] }
-  | { readonly ok: false };
+  | { readonly ok: false; readonly namesNoPortal?: true };
 
 /** Applies a pack's filter to a call of its base tool `upstream`: the arguments to send, with the pack's values filled
  *  in, or a refusal. `args` is not changed. */
@@ -119,7 +124,13 @@ export function applyPackFilter(filter: PackFilter, upstream: string, args: Read
     if (filter.idPattern !== undefined) {
       return new RegExp(filter.idPattern).test(String(out.id ?? '')) ? { ok: true, args: out, filled } : { ok: false };
     }
-    return portalNamedByFetchId(out.id) === filter.portal ? { ok: true, args: out, filled } : { ok: false };
+    const named = portalNamedByFetchId(out.id);
+    if (named !== undefined) return named === filter.portal ? { ok: true, args: out, filled } : { ok: false };
+    const bare = typeof out.id === 'string' ? out.id.trim() : '';
+    if (!FOUR_BY_FOUR.test(bare)) return { ok: false, namesNoPortal: true };
+    out.id = `dataset:${filter.portal}:${bare}`;
+    filled.push('id');
+    return { ok: true, args: out, filled };
   }
   // A pack offers only get_data and fetch; any other tool of its base is outside it.
   return { ok: false };

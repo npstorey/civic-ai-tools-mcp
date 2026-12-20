@@ -30,7 +30,7 @@ All notable changes to this package are recorded here. The format follows
   call, and the refusal names the difference.
 - call_tool's work, for the tool that a later change registers: the exposed name `<alias>__<tool>` resolved through the
   router's map, a call to a source not loaded refused with a line naming `load_source`, a pack's portal (and dataset)
-  filled when omitted and a call outside them refused, and a result over 50,000 characters cut by rows with the kept
+  filled when omitted (a bare dataset id in a fetch becomes `dataset:<portal>:<id>`) and a call outside them refused, and a result over 50,000 characters cut by rows with the kept
   count stated.
 - The `--server <address>` and `--router <path>` settings. The provenance line names the Socrata server's address,
   and marks each of the inventory, router and server when it is not the release's default.
