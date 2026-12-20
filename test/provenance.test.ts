@@ -1,9 +1,10 @@
-// C3: the run's provenance, from the built bin over stdio: the startup line on stderr and a describe_source
-// result. With defaults, nothing is marked; with --inventory, the inventory is marked and its own hash shown.
+// C3 (P2) and C6 (P3, AC12): the run's provenance, from the built bin over stdio: the startup line on stderr and a
+// describe_source result. With defaults, nothing is marked; each of --inventory, --server and --router marks its own
+// item, alone and together.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { canonicalJson, sha256Hex } from '@typedstandards/civic-typed-router';
@@ -110,7 +111,7 @@ test('C3: with --inventory <a copy with one entry changed>, both mark the invent
 });
 
 test('settings: an unknown argument or a missing value is refused, never ignored', async () => {
-  for (const args of [['--server', 'x'], ['--inventory'], ['--inventory', 'a', '--inventory', 'b']]) {
+  for (const args of [['--bogus', 'x'], ['--inventory'], ['--inventory', 'a', '--inventory', 'b']]) {
     const r = await run(args, []);
     assert.equal(r.code, 2, args.join(' '));
     assert.match(r.stderr, /Usage: civic-ai-tools-mcp/);
@@ -128,4 +129,91 @@ test('logs: stderr names tools and sizes, never the query or the alias given', a
   assert.match(r.stderr, /tool name=describe_source /);
   assert.ok(!r.stderr.includes('canary'), r.stderr);
   for (const line of r.stderr.trim().split('\n')) assert.match(line, /^civic-ai-tools-mcp pid=\d+ /);
+});
+
+// C6 (AC12): the server address, the inventory file and the router build, each marked when it is not the release's.
+
+const DEFAULT_SERVER = 'https://socrata-mcp.civicaitools.org/mcp';
+const OWN_SERVER = 'http://127.0.0.1:9/mcp';
+
+interface Parts {
+  readonly inventory: string;
+  readonly router: string;
+  readonly server: string;
+}
+
+/** The provenance line's three items: inventory, router, server. */
+function parts(line: string): Parts {
+  const m = /^(Inventory .*); (router .*); (Socrata server .*)$/.exec(line);
+  assert.ok(m !== null, `three items in: ${line}`);
+  return { inventory: m[1] ?? '', router: m[2] ?? '', server: m[3] ?? '' };
+}
+
+function describeRuns(r: Run): string {
+  const result = r.replies.get(1) as { content: Array<{ text: string }> };
+  const line = (result.content[0]?.text ?? '').split('\n').find((l) => l.startsWith('Where it runs:'));
+  assert.ok(line !== undefined, 'a "Where it runs" line');
+  return line;
+}
+
+test('C6: with defaults, the startup line and describe_source name the server, inventory and router, unmarked', async () => {
+  const r = await run([], [describeSocrata]);
+  const startup = startupLine(r.stderr);
+  const p = parts(startup);
+  assert.ok(p.server.startsWith(`Socrata server ${DEFAULT_SERVER}`), p.server);
+  for (const part of [p.inventory, p.router, p.server]) assert.doesNotMatch(part, MARK, part);
+  assert.equal(describeLastLine(r), startup);
+  assert.match(describeRuns(r), /socrata-mcp\.civicaitools\.org/);
+});
+
+test('C6: each of --server, --inventory and --router marks its own item, alone and all three together', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'civic-ai-tools-mcp-'));
+  try {
+    const inventory = path.join(dir, 'inventory.json');
+    const copy = structuredClone(raw);
+    copy.version = `${copy.version}-own`;
+    writeFileSync(inventory, JSON.stringify(copy, null, 2));
+    const router = path.join(dir, 'router');
+    cpSync(at('node_modules', '@typedstandards', 'civic-typed-router'), router, { recursive: true });
+
+    const cases: ReadonlyArray<{ args: string[]; marked: ReadonlyArray<keyof Parts> }> = [
+      { args: ['--server', OWN_SERVER], marked: ['server'] },
+      { args: ['--inventory', inventory], marked: ['inventory'] },
+      { args: ['--router', router], marked: ['router'] },
+      { args: [`--server=${OWN_SERVER}`, '--inventory', inventory, '--router', router], marked: ['inventory', 'router', 'server'] },
+    ];
+    for (const c of cases) {
+      const r = await run(c.args, [describeSocrata]);
+      assert.equal(r.code, 0, `${c.args.join(' ')}: ${r.stderr}`);
+      const startup = startupLine(r.stderr);
+      const p = parts(startup);
+      for (const key of ['inventory', 'router', 'server'] as const) {
+        if (c.marked.includes(key)) assert.match(p[key], MARK, `${c.args.join(' ')}: ${key} marked`);
+        else assert.doesNotMatch(p[key], MARK, `${c.args.join(' ')}: ${key} not marked`);
+      }
+      assert.equal(describeLastLine(r), startup, `${c.args.join(' ')}: describe ends with the startup line`);
+      if (c.marked.includes('server')) {
+        assert.ok(p.server.startsWith(`Socrata server ${OWN_SERVER}`), p.server);
+        assert.match(describeRuns(r), /127\.0\.0\.1:9/);
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('C6: a server address that is not a usable one is refused, never ignored', async () => {
+  for (const args of [
+    ['--server', 'not a url'],
+    ['--server', 'ftp://example.org/mcp'],
+    ['--server', 'http://example.org/mcp'],
+    ['--server', 'https://someone:secret@example.org/mcp'],
+    ['--server'],
+    ['--server', 'https://a.example/mcp', '--server', 'https://b.example/mcp'],
+    ['--router', path.join(tmpdir(), 'no-such-router-build-here')],
+  ]) {
+    const r = await run(args, []);
+    assert.equal(r.code, 2, args.join(' '));
+    assert.ok(!r.stderr.includes('secret'), 'a refused address is not echoed with its credential');
+  }
 });
