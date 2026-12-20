@@ -81,12 +81,16 @@ for (const [golden, alias] of DESCRIBE) {
   });
 }
 
-test('C1: an alias outside the callable set returns a line naming find_source', async () => {
+test('C1: an alias outside the callable set returns a line naming find_source, then the provenance line', async () => {
   const s = await openSession();
+  const catalog = createCatalog({});
   for (const alias of ['not_an_alias', 'data_commons']) {
     const out = await callText(s, 'describe_source', { alias });
-    assert.match(out, /find_source/);
-    assert.equal(out.split('\n').length, 1);
+    const [line, blank, provenance, ...rest] = out.split('\n');
+    assert.match(line ?? '', /find_source/);
+    assert.equal(blank, '');
+    assert.equal(provenance, catalog.provenanceLine);
+    assert.deepEqual(rest, []);
   }
   await s.close();
 });

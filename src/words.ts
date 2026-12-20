@@ -105,7 +105,8 @@ export const NOT_DEFAULT_ROUTER = "[not the release's default router]";
 export const NOT_DEFAULT_ROUTER_SET = "[not the release's default: a router build set with --router]";
 export const NOT_DEFAULT_SERVER = "[not the release's default: a server address set with --server]";
 
-/** The run's provenance: the startup line on stderr and the last line of every describe_source result. */
+/** The run's provenance: the startup line on stderr, the last line of every describe_source result, and a line of every
+ *  load_source result and of the approval form. */
 export function provenanceLine(p: ProvenanceFacts): string {
   const inventoryMark = p.inventoryIsDefault ? '' : ` ${NOT_DEFAULT_INVENTORY}`;
   const routerMark = p.routerIsDefault ? '' : ` ${p.routerFromSetting ? NOT_DEFAULT_ROUTER_SET : NOT_DEFAULT_ROUTER}`;

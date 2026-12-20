@@ -55,7 +55,8 @@ export interface Catalog {
   readonly configured: McpRegistryEnv;
   readonly counts: InventoryCounts;
   readonly provenance: ProvenanceFacts;
-  /** `provenanceLine(provenance)`: the startup line and every describe_source result end with it. */
+  /** `provenanceLine(provenance)`: the startup line, every describe_source and load_source result and the approval form
+   *  carry it. */
   readonly provenanceLine: string;
 }
 

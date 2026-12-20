@@ -1,4 +1,4 @@
-// describe_source: an entry's facts from the inventory, and the run's provenance line.
+// describe_source: an entry's facts from the inventory, and the run's provenance line, which ends every result.
 import type { CivicManifestEntry } from '@typedstandards/civic-typed-router';
 import type { Catalog } from './catalog.js';
 import { DESCRIBE_RESULT } from './words.js';
@@ -54,7 +54,7 @@ function receiversLine(entry: CivicManifestEntry): string {
 
 export function describeSource(catalog: Catalog, alias: string): DescribeOutcome {
   const entry = catalog.byAlias.get(alias);
-  if (entry === undefined) return { text: DESCRIBE_RESULT.unknownAlias, found: false };
+  if (entry === undefined) return { text: `${DESCRIBE_RESULT.unknownAlias}\n\n${catalog.provenanceLine}`, found: false };
   const tools = catalog.router.entryToolsInView(entry, catalog.loaded.router.aliasedView).map((t) => t.function.name);
   const lines = [
     DESCRIBE_RESULT.name(entry.displayName, entry.alias),

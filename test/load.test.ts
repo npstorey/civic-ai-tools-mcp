@@ -51,6 +51,9 @@ async function setup(options: Omit<RuntimeOptions, 'client'> = {}): Promise<Setu
   };
 }
 
+/** An outcome's words, then the run's provenance line as its own paragraph: how every load_source outcome ends. */
+const withLine = (catalog: Catalog, words: string): string => `${words}\n\n${catalog.provenanceLine}`;
+
 const accept = (allServer = false) => () => ({ action: 'accept' as const, content: allServer ? { allServer: true } : {} });
 const decline = () => ({ action: 'decline' as const });
 const cancel = () => ({ action: 'cancel' as const });
@@ -100,7 +103,7 @@ for (const era of ERAS) {
     try {
       const c = await s.open({ era });
       const r = await c.call('load_source', { alias: PACK });
-      assert.equal(r.text, LOAD.needsAllow(PACK, { alias: SERVER, name: serverName(s.catalog) }));
+      assert.equal(r.text, withLine(s.catalog, LOAD.needsAllow(PACK, { alias: SERVER, name: serverName(s.catalog) })));
       assert.ok(r.text.includes(`--allow ${PACK}`) && r.text.includes(`--allow server:${SERVER}`), r.text);
       assert.equal(s.stub.requests.length, 0);
       const again = await c.call('call_tool', { name: `${PACK}__get_data`, arguments: { type: 'query', dataset_id: '43nn-pn8j' } });
@@ -116,7 +119,7 @@ for (const era of ERAS) {
     try {
       const c = await s.open({ era, answer: decline });
       const r = await c.call('load_source', { alias: PACK });
-      assert.equal(r.text, LOAD.declined(PACK, { alias: SERVER, name: serverName(s.catalog) }));
+      assert.equal(r.text, withLine(s.catalog, LOAD.declined(PACK, { alias: SERVER, name: serverName(s.catalog) })));
       assert.ok(r.text.includes(`do not load ${SERVER} (`), r.text);
       assert.equal(s.stub.requests.length, 0);
       const call = await c.call('call_tool', { name: `${PACK}__get_data`, arguments: { type: 'query', dataset_id: '43nn-pn8j' } });
@@ -132,8 +135,8 @@ for (const era of ERAS) {
     try {
       const c = await s.open({ era, answer: cancel });
       const r = await c.call('load_source', { alias: PACK });
-      assert.equal(r.text, LOAD.cancelled(PACK));
-      assert.notEqual(r.text, LOAD.declined(PACK, { alias: SERVER, name: serverName(s.catalog) }));
+      assert.equal(r.text, withLine(s.catalog, LOAD.cancelled(PACK)));
+      assert.notEqual(r.text, withLine(s.catalog, LOAD.declined(PACK, { alias: SERVER, name: serverName(s.catalog) })));
       assert.equal(s.stub.requests.length, 0);
     } finally {
       await s.done();
@@ -152,7 +155,7 @@ for (const era of ERAS) {
         },
       });
       const r = await c.call('load_source', { alias: PACK });
-      assert.equal(r.text, LOAD.noAnswer(PACK, s.runtime.approvals.boundSeconds));
+      assert.equal(r.text, withLine(s.catalog, LOAD.noAnswer(PACK, s.runtime.approvals.boundSeconds)));
       assert.equal(s.stub.requests.length, 0);
       assert.equal(s.runtime.state.loaded.size, 0);
       // Nothing was granted: the next load asks again.
@@ -190,7 +193,7 @@ test('AC3 (2025 era): no answer within the bound is no answer, by the server\'s 
     });
     const started = Date.now();
     const r = await c.call('load_source', { alias: PACK });
-    assert.equal(r.text, LOAD.noAnswer(PACK, 1));
+    assert.equal(r.text, withLine(s.catalog, LOAD.noAnswer(PACK, 1)));
     assert.ok(Date.now() - started < 250, 'the result came at the bound, not with the late answer');
     await new Promise((resolve) => setTimeout(resolve, 350));
     assert.equal(s.stub.requests.length, 0);
@@ -213,7 +216,7 @@ test('AC3 (2026-07-28 era): a tampered requestState counts as no answer, whateve
     };
     const c = await s.open({ era: 'modern', answer: accept(true), rewrite: tamper });
     const r = await c.call('load_source', { alias: PACK });
-    assert.equal(r.text, LOAD.noAnswer(PACK, 60));
+    assert.equal(r.text, withLine(s.catalog, LOAD.noAnswer(PACK, 60)));
     assert.ok(c.sent.some((m) => typeof (m.params as Record<string, unknown> | undefined)?.requestState === 'string'), 'the retry carried a state');
     assert.equal(s.stub.requests.length, 0);
     assert.equal(s.runtime.state.loaded.size, 0);
@@ -235,12 +238,12 @@ test('AC3 (2026-07-28 era): a state for another source, or one already answered,
     };
     const swapped = await s.open({ era: 'modern', answer: decline, rewrite: swap });
     const r1 = await swapped.call('load_source', { alias: PACK });
-    assert.equal(r1.text, LOAD.noAnswer(OTHER_PACK, 60));
+    assert.equal(r1.text, withLine(s.catalog, LOAD.noAnswer(OTHER_PACK, 60)));
 
     // A declined answer, then the same retry sent again with an Accept in place of the decline.
     const c = await s.open({ era: 'modern', answer: decline });
     const first = await c.call('load_source', { alias: PACK });
-    assert.equal(first.text, LOAD.declined(PACK, { alias: SERVER, name: serverName(s.catalog) }));
+    assert.equal(first.text, withLine(s.catalog, LOAD.declined(PACK, { alias: SERVER, name: serverName(s.catalog) })));
     const retry = c.sent.find((m) => m.method === 'tools/call' && typeof (m.params as Record<string, unknown>).requestState === 'string');
     assert.ok(retry, 'the retry was sent');
     const replay = structuredClone(retry);
@@ -249,7 +252,7 @@ test('AC3 (2026-07-28 era): a state for another source, or one already answered,
     for (const key of Object.keys(responses)) responses[key] = { action: 'accept', content: { allServer: true } };
     const reply = await c.raw(replay);
     const text = ((reply.result as { content: Array<{ text: string }> }).content[0]?.text ?? '');
-    assert.equal(text, LOAD.noAnswer(PACK, 60));
+    assert.equal(text, withLine(s.catalog, LOAD.noAnswer(PACK, 60)));
     assert.equal(s.stub.requests.length, 0);
     assert.equal(s.runtime.state.loaded.size, 0);
   } finally {
@@ -301,7 +304,7 @@ for (const era of ERAS) {
       await c.call('load_source', { alias: PACK });
       const before = s.stub.requests.length;
       const again = await c.call('load_source', { alias: PACK });
-      assert.equal(again.text, LOAD.alreadyLoaded(PACK));
+      assert.equal(again.text, withLine(s.catalog, LOAD.alreadyLoaded(PACK)));
       assert.equal(c.forms.length, 1);
       assert.equal(s.stub.requests.length, before);
     } finally {
@@ -541,7 +544,7 @@ test('load_source: an alias no callable entry has is refused, zero requests, no 
   try {
     const c = await s.open({ era: 'modern', answer: accept() });
     const r = await c.call('load_source', { alias: 'no_such_source' });
-    assert.equal(r.text, LOAD.unknownAlias);
+    assert.equal(r.text, withLine(s.catalog, LOAD.unknownAlias));
     assert.equal(c.forms.length, 0);
     assert.equal(s.stub.requests.length, 0);
   } finally {

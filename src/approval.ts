@@ -218,7 +218,8 @@ export function approvalForm(catalog: Catalog, entry: CivicManifestEntry, approv
   ];
   return {
     mode: 'form',
-    message: lines.join('\n'),
+    // The run's provenance line ends the form, as its own paragraph, as it ends every load_source result.
+    message: `${lines.join('\n')}\n\n${catalog.provenanceLine}`,
     requestedSchema: {
       type: 'object',
       properties: {
