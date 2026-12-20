@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { createCatalog } from '../dist/catalog.js';
 import { FIND_TOP } from '../dist/find.js';
-import { DESCRIBE_TOOL, FIND_TOOL, directoryNotReached } from '../dist/words.js';
+import { DESCRIBE_TOOL, DIRECTORY_NOT_REACHED, FIND_TOOL, notCallable } from '../dist/words.js';
 import { at } from './root.js';
 
 interface Literal {
@@ -51,9 +51,8 @@ test('C5: no string literal in src/words.ts holds a number', () => {
 test('C5: "directory" appears only in the sentence that says its servers are not reached', () => {
   const named = literals().filter((l) => /director(y|ies)/i.test(l.text));
   assert.ok(named.length > 0);
-  assert.deepEqual([...new Set(named.map((l) => l.owner))], ['directoryNotReached']);
-  const sentence = directoryNotReached({ callable: 1, packs: 0, notReached: 1 });
-  assert.match(sentence, /does not reach them/);
+  assert.deepEqual([...new Set(named.map((l) => l.owner))], ['DIRECTORY_NOT_REACHED']);
+  assert.match(DIRECTORY_NOT_REACHED, /are not reached/);
 });
 
 /** A text's sentences: each ends at a full stop or semicolon followed by a space, or at the end. */
@@ -82,7 +81,8 @@ test('C5: the tool words say "inventory" and give the counts derived from the fi
   assert.match(find, /inventory/);
   assert.ok(find.includes(`${callable} inventory entries`), find);
   assert.ok(find.includes(`${packs} portal packs`), find);
-  assert.ok(find.includes(directoryNotReached(catalog.counts)), find);
+  assert.ok(find.includes(notCallable(catalog.counts)), find);
+  assert.ok(find.includes(DIRECTORY_NOT_REACHED), find);
   assert.ok(find.includes(`other ${notReached} entries`), find);
   assert.match(DESCRIBE_TOOL.description, /inventory/);
 });

@@ -11,9 +11,13 @@ export interface InventoryCounts {
   readonly notReached: number;
 }
 
-/** The one sentence that names the directory: its servers are not reached. */
-export const directoryNotReached = (c: InventoryCounts): string =>
-  `The inventory's other ${c.notReached} entries are servers from the civic-ai-tools directory; this server does not reach them, and find_source does not return them.`;
+/** The inventory's entries this version does not call. */
+export const notCallable = (c: InventoryCounts): string =>
+  `The inventory's other ${c.notReached} entries are not callable in this version, and find_source does not return them.`;
+
+/** The one sentence that names the directory, a separate list not in the inventory file: its servers are not reached. */
+export const DIRECTORY_NOT_REACHED =
+  'The servers in the civic-ai-tools directory, a separate list that is not part of the inventory, are not reached by this server.';
 
 export const FIND_TOOL = {
   title: 'Find a civic data source',
@@ -22,7 +26,7 @@ export const FIND_TOOL = {
     `The search reads each entry's name and description, which name a portal, its place and the kinds of records it publishes, not single datasets: words for one dataset find the portals that may hold it. ` +
     `Returns up to ${top} entries, best match first, each with its alias, name and one line. ` +
     `Reads only the inventory file this server carries, and contacts no source. ` +
-    directoryNotReached(c),
+    `${notCallable(c)} ${DIRECTORY_NOT_REACHED}`,
   query: 'A place and the kind of records wanted, in a few words.',
 } as const;
 
