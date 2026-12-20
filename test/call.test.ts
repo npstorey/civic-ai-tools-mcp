@@ -7,6 +7,7 @@ import { callTool, cutText, RESULT_CUT_CHARS, type CallContext, type CallResult 
 import { createCatalog } from '../dist/catalog.js';
 import { SocrataClient } from '../dist/client.js';
 import { SourceState } from '../dist/state.js';
+import { CALL } from '../dist/words.js';
 import { at } from './root.js';
 import { FIXTURE, rowsResult, startStub, type CallReply, type Stub, type StubOptions } from './stub.js';
 
@@ -302,23 +303,96 @@ test('F1 (b): a bare id that is not a four-by-four is refused unsent, naming bot
   }
 });
 
-test('F1 (c): fetch ids naming another portal are refused without the forms sentence; nyc_record keeps its pattern', async () => {
+test('F1 (c): a portal pack fetch id outside the accepted forms is refused with the forms named; nyc_record keeps its pattern', async () => {
   const h = await harness(LOADED);
   try {
-    for (const [name, id] of [
-      ['data_cityofnewyork_us__fetch', 'dataset:data.cityofchicago.org:ydr8-5enu'],
-      ['data_cityofnewyork_us__fetch', 'record:data.cityofchicago.org:ydr8-5enu:row-1'],
-      ['data_cityofnewyork_us__fetch', 'https://data.cityofchicago.org/resource/ydr8-5enu.json'],
-      ['data_cityofnewyork_us__fetch', 'data.cityofchicago.org:ydr8-5enu'],
-      ['nyc_record__fetch', 'dg92-zbpx'],
-      ['nyc_record__fetch', '43nn-pn8j'],
-    ] as const) {
-      const result = await callTool(h.ctx, name, { id });
-      assert.equal(result.isError, true, `${name} ${id}`);
+    for (const id of [
+      'dataset:data.cityofchicago.org:ydr8-5enu',
+      'record:data.cityofchicago.org:ydr8-5enu:row-1',
+      'https://data.cityofchicago.org/resource/ydr8-5enu.json',
+      'data.cityofchicago.org:ydr8-5enu',
+    ]) {
+      const result = await callTool(h.ctx, 'data_cityofnewyork_us__fetch', { id });
+      assert.equal(result.isError, true, id);
+      assert.equal(textOf(result), `${CALL.packRefused(NYC, undefined)} ${CALL.fetchForms(NYC)}`, id);
+    }
+    for (const id of ['dg92-zbpx', '43nn-pn8j']) {
+      const result = await callTool(h.ctx, 'nyc_record__fetch', { id });
+      assert.equal(result.isError, true, `nyc_record ${id}`);
       assert.match(textOf(result), /outside what its source reads, so it was not sent/);
-      assert.ok(!textOf(result).includes('<dataset id>'), `${name} ${id}: no forms sentence`);
+      assert.ok(!textOf(result).includes('<dataset id>'), `nyc_record ${id}: no forms sentence`);
     }
     assert.equal(h.stub.requests.length, 0);
+  } finally {
+    await h.done();
+  }
+});
+
+// A pack whose fetch states no pattern sends a fetch identifier only in a form with one reading: dataset:<portal>:<id>,
+// record:<portal>:<id>:<row id>, or a bare dataset id, which is sent as dataset:<portal>:<id>. A URL, a host:id
+// pair, a prefix in another case or with white space inside it, another portal, and a dataset id that is not a
+// four-by-four are refused before anything is sent.
+const NOT_ONE_READING: readonly string[] = [
+  'data.seattle.gov://u:abcd-1234@data.cityofnewyork.us/',
+  'data.seattle.gov://abcd-1234@data.cityofnewyork.us',
+  'data.seattle.gov://abcd-1234@data.cityofnewyork.us/x',
+  'https://u:abcd-1234@data.cityofnewyork.us/',
+  `https://${NYC}/d/abcd-1234`,
+  `https://${NYC}/resource/abcd-1234.json`,
+  `${NYC}/d/abcd-1234`,
+  `${NYC}:abcd-1234`,
+  `DATASET:${NYC}:abcd-1234`,
+  `Dataset:${NYC}:abcd-1234`,
+  `RECORD:${NYC}:abcd-1234:row-1`,
+  `dataset :${NYC}:abcd-1234`,
+  `dataset: ${NYC}:abcd-1234`,
+  `dataset:${NYC} :abcd-1234`,
+  `dataset:${NYC}: abcd-1234`,
+  `dataset:\t${NYC}:abcd-1234`,
+  `dataset:Data.CityOfNewYork.us:abcd-1234`,
+  `dataset:${NYC}.example.org:abcd-1234`,
+  `dataset:${NYC}:restaurants`,
+  `dataset:${NYC}:abcd-1234:extra`,
+  `dataset:${NYC}:`,
+  `record:${NYC}:abcd-1234`,
+  `record:${NYC}:abcd-1234:`,
+  `record:${NYC}:abcd-1234:row-1:extra`,
+  `record:${NYC}:rows:row-1`,
+];
+
+test('F1 (d): a portal pack fetch id is sent only in a form that names the pack\'s portal under one reading; every other form is refused unsent, the forms named', async () => {
+  const h = await harness(LOADED);
+  try {
+    for (const id of NOT_ONE_READING) {
+      const result = await callTool(h.ctx, 'data_cityofnewyork_us__fetch', { id });
+      assert.equal(result.isError, true, `${id}: refused`);
+      assert.equal(textOf(result), `${CALL.packRefused(NYC, undefined)} ${CALL.fetchForms(NYC)}`, id);
+    }
+    assert.equal(h.stub.requests.length, 0, 'zero requests recorded');
+  } finally {
+    await h.done();
+  }
+});
+
+test('F1 (e): the accepted fetch forms are sent, exactly as the forms say', async () => {
+  const h = await harness(LOADED);
+  try {
+    const accepted: ReadonlyArray<readonly [string, string]> = [
+      [`dataset:${NYC}:43nn-pn8j`, `dataset:${NYC}:43nn-pn8j`],
+      [`dataset:${NYC}:43NN-PN8J`, `dataset:${NYC}:43NN-PN8J`],
+      [`record:${NYC}:43nn-pn8j:row-1`, `record:${NYC}:43nn-pn8j:row-1`],
+      [`  dataset:${NYC}:43nn-pn8j\n`, `dataset:${NYC}:43nn-pn8j`],
+      [' 43nn-pn8j ', `dataset:${NYC}:43nn-pn8j`],
+    ];
+    for (const [id] of accepted) {
+      const result = await callTool(h.ctx, 'data_cityofnewyork_us__fetch', { id });
+      assert.notEqual(result.isError, true, `${JSON.stringify(id)}: ${textOf(result)}`);
+    }
+    const calls = h.stub.requests.filter((r) => r.rpc === 'tools/call').map((r) => r.params);
+    assert.deepEqual(
+      calls,
+      accepted.map(([, sent]) => ({ name: 'fetch', arguments: { id: sent } })),
+    );
   } finally {
     await h.done();
   }
