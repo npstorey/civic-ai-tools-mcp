@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { CALL_TIME_LIMIT_MS, ClientError, MAX_IN_FLIGHT, SocrataClient, retryAfterSeconds } from '../dist/client.js';
+import { CALL_TIME_LIMIT_MS, ClientError, MAX_IN_FLIGHT, REFUSAL_MESSAGE_MAX_CHARS, SocrataClient, retryAfterSeconds } from '../dist/client.js';
 import { CLIENT } from '../dist/words.js';
 import { at } from './root.js';
 import { rowsResult, SESSION_ID, startStub, type Stub } from './stub.js';
@@ -260,6 +260,7 @@ test('C4 (f): a JSON-RPC error on HTTP 200 is the server\'s refusal, with its me
     const err = await failureOf(client.callTool('get_data', { type: 'query' }));
     await client.close();
     assert.equal(String(err.failure), 'refused');
+    assert.equal(err.sentence, CLIENT.refused(REFUSAL));
     assert.ok(err.sentence.startsWith(`The Socrata server refused the call: ${REFUSAL}`), err.sentence);
     assert.match(err.sentence, /not sent again\.$/);
     assert.doesNotMatch(err.sentence, /could not be reached/);
@@ -277,7 +278,10 @@ test('C4 (f): a refusal\'s message is cut to a fixed length and has no control c
     const err = await failureOf(client.callTool('get_data', { type: 'query' }));
     await client.close();
     assert.equal(String(err.failure), 'refused');
-    assert.ok(err.sentence.startsWith('The Socrata server refused the call: bad value[31m in where '), err.sentence.slice(0, 120));
+    assert.ok(err.sentence.startsWith('The Socrata server refused the call: bad value [31m in where '), err.sentence.slice(0, 120));
+    const message = err.sentence.slice('The Socrata server refused the call: '.length, err.sentence.indexOf(' The call has no result'));
+    assert.ok(message.length <= REFUSAL_MESSAGE_MAX_CHARS + 1, `the message is cut to ${REFUSAL_MESSAGE_MAX_CHARS}: ${message.length}`);
+    assert.ok(message.endsWith('x…'), message.slice(-20));
     assert.doesNotMatch(err.sentence, /[\u0000-\u001f\u007f-\u009f]/, 'no control character');
     assert.ok(err.sentence.length < 1000, `cut: ${err.sentence.length} characters`);
     assert.match(err.sentence, /not sent again\.$/);

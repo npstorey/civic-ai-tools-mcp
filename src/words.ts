@@ -149,6 +149,10 @@ export const CLIENT = {
   closed: 'This server is ending its connection to the Socrata server, so the call was not sent.',
   http: (status: number): string => `The Socrata server answered with HTTP status ${status}, so the call has no result; it was not sent again.`,
   unreachable: 'The Socrata server could not be reached, so the call has no result; it was not sent again.',
+  refused: (message: string): string =>
+    message === ''
+      ? 'The Socrata server refused the call and gave no reason, so the call has no result; it was not sent again.'
+      : `The Socrata server refused the call: ${message}${/[.!?…]$/.test(message) ? '' : '.'} The call has no result; it was not sent again.`,
 } as const;
 
 /** call_tool's sentences. Each refusal says that nothing was sent. */
