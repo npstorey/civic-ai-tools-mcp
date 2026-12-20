@@ -52,7 +52,8 @@ The workflow reads no secret: never add a `secrets.` reference. Run `npm ci` bef
   come from the hub tag `civic-inventory/<version>` unchanged; a new version arrives as its own pull request that
   replaces both files, the stated hash in `test/inventory.test.ts` and `test/provenance.test.ts`, and the golden
   files under `test/golden/`. Never edit the file by hand.
-- **Network code lives only where a phase puts it.** `src/` imports the MCP server package
-  (`@modelcontextprotocol/server`) and no other MCP SDK package, and opens no socket, until the phase that adds the
-  client; `test/scaffold.test.ts` holds that line, and `test/outbound.test.ts` counts zero outbound requests across a
-  session of the tools that contact nothing.
+- **Network code lives only in `src/client.ts`.** It alone imports the MCP client package
+  (`@modelcontextprotocol/client`) and makes requests, to the one configured Socrata server; the rest of `src/`
+  imports the MCP server package and no other. `test/scaffold.test.ts` holds that line, `test/outbound.test.ts`
+  counts zero outbound requests across a session of the tools that contact nothing, and every test that sends a
+  request sends it to a local stub on 127.0.0.1 (`test/stub.ts`).

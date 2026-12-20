@@ -20,7 +20,21 @@ All notable changes to this package are recorded here. The format follows
 - The run's provenance line, on stderr at startup and at the end of every `describe_source` result: the inventory's
   id, version and canonical hash and the router's version, each marked when it is not the release's default.
 - The `--inventory <path>` setting, for an inventory file of a person's own.
-- Logs on stderr with tool names, sizes and counts only.
+- Logs on stderr with tool names, sizes and counts only; the client's requests add their method, status code and time.
+- The client to the Socrata server (`src/client.ts`), on `@modelcontextprotocol/client` 2.6.0 over Streamable HTTP
+  with the 2025-era handshake: one connection per process, opened at the first call that needs it; only each
+  request's own response stream; at most 4 requests in flight; a 45 s limit per request; no automatic retry; a 429
+  answered with a plain sentence; the session ended at the server when the process ends or the client closes. Its
+  clientInfo and User-Agent name this package and its version.
+- The pins check at first contact: a server whose name, version or tool schemas differ from a source's pins gets no
+  call, and the refusal names the difference.
+- call_tool's work, for the tool that a later change registers: the exposed name `<alias>__<tool>` resolved through the
+  router's map, a call to a source not loaded refused with a line naming `load_source`, a pack's portal (and dataset)
+  filled when omitted and a call outside them refused, and a result over 50,000 characters cut by rows with the kept
+  count stated.
+- The `--server <address>` and `--router <path>` settings. The provenance line names the Socrata server's address,
+  and marks each of the inventory, router and server when it is not the release's default.
+- `scripts/live-call.mjs`: one call through the client, at most 8 requests, each printed with its status and time.
 
 ### Changed
 
