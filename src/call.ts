@@ -64,9 +64,11 @@ function rowsOf(value: unknown): { rows: readonly unknown[]; rebuild: (rows: rea
 
 const LIMIT_WORDS = RESULT_CUT_CHARS.toLocaleString('en-US');
 
-/** One text cut to `limit` characters in all: by rows, as valid JSON with a sentence stating the rows kept, when it
- *  is JSON with rows; else by characters, with a sentence saying so. */
-export function cutText(text: string, limit: number = RESULT_CUT_CHARS): { blocks: string[]; kept?: number; total?: number } {
+/** One text over `limit` characters made to fit in all. JSON with rows is written again: whole, with a sentence saying
+ *  it was re-formatted, when every row then fits; else cut by rows, as valid JSON with a sentence stating the rows
+ *  kept. Any other text is cut by characters, with a sentence saying so. "Cut" is said only when something was
+ *  dropped. */
+export function cutText(text: string, limit: number = RESULT_CUT_CHARS): { blocks: string[]; kept?: number; total?: number; reformatted?: true } {
   if (text.length <= limit) return { blocks: [text] };
   const limitWords = limit === RESULT_CUT_CHARS ? LIMIT_WORDS : limit.toLocaleString('en-US');
   let parsed: unknown;
@@ -82,6 +84,8 @@ export function cutText(text: string, limit: number = RESULT_CUT_CHARS): { block
     const sentenceRoom = CALL.cutRows(total, total, limitWords).length + 1;
     const serialize = (n: number): string => JSON.stringify(found.rebuild(found.rows.slice(0, n)), null, indent);
     const room = limit - sentenceRoom;
+    const reformatted = CALL.reformatted(limitWords);
+    if (serialize(total).length + reformatted.length + 1 <= limit) return { blocks: [serialize(total), reformatted], reformatted: true };
     let lo = 0;
     let hi = total;
     while (lo < hi) {
@@ -95,7 +99,8 @@ export function cutText(text: string, limit: number = RESULT_CUT_CHARS): { block
   return { blocks: [text.slice(0, Math.max(0, limit - sentence.length - 1)), sentence] };
 }
 
-/** A server result with its text cut when it is over the limit. Non-text blocks pass as they are. */
+/** A server result with its text made to fit (cutText) when it is over the limit; `cut` is false when every row was
+ *  kept. Non-text blocks pass as they are. */
 export function cutResult(result: ToolResult): { content: unknown[]; cut: boolean; kept?: number; total?: number } {
   const texts = result.content.filter((b): b is { type: 'text'; text: string } => isRecord(b) && b.type === 'text' && typeof b.text === 'string');
   const chars = texts.reduce((n, b) => n + b.text.length, 0);
@@ -105,7 +110,7 @@ export function cutResult(result: ToolResult): { content: unknown[]; cut: boolea
   const cut = cutText(joined);
   return {
     content: [...cut.blocks.map((text) => ({ type: 'text', text })), ...others],
-    cut: true,
+    cut: cut.reformatted !== true,
     ...(cut.kept === undefined ? {} : { kept: cut.kept }),
     ...(cut.total === undefined ? {} : { total: cut.total }),
   };

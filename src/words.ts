@@ -181,6 +181,8 @@ export const CALL = {
   noPins: 'This source states no pins to check its server against, so the call was not sent.',
   cutRows: (kept: number, total: number, limit: string): string =>
     `This result was cut to its first ${kept} of ${total} rows, to stay within ${limit} characters. The fields beside the rows are the server's, for the whole answer. For more rows, ask for fewer columns, or page with offset.`,
+  reformatted: (limit: string): string =>
+    `This result keeps every row; it was written again with less spacing to stay within ${limit} characters.`,
   cutCharacters: (limit: string): string =>
     `This result was cut at ${limit} characters, so it ends mid-way and is not complete. Ask for fewer rows or fewer columns.`,
 } as const;
@@ -204,7 +206,7 @@ export const CALL_TOOL = {
     'Call one tool of a source that load_source loaded. "name" is the tool\'s full name as load_source listed it (<alias>__<tool>); ' +
     '"arguments" are that tool\'s arguments, as its schema in the load_source result states them. ' +
     'A call to a source that is not loaded, or outside the one portal a portal pack reads, is refused before anything is sent. ' +
-    `A result over ${limit} characters is cut by rows, and the result says so.`,
+    `A result over ${limit} characters is made to fit, and the result says so: JSON with rows is cut by rows, and any other text is cut by characters.`,
   name: "The tool's full name, <alias>__<tool>, as load_source listed it.",
   arguments: "The tool's arguments, as its schema in the load_source result states them.",
 } as const;

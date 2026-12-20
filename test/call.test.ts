@@ -508,8 +508,8 @@ test('F10: a JSON result over the limit only for its layout keeps every row, say
   const h = await harness(LOADED, { call: () => ({ kind: 'result', result: { content: [{ type: 'text', text: wide }] } }) });
   try {
     const result = await callTool(h.ctx, 'data_cityofnewyork_us__get_data', { type: 'query', dataset_id: '43nn-pn8j' });
-    assert.deepEqual(JSON.parse(textOf(result).split('\n').slice(0, -1).join('\n')), all);
-    assert.doesNotMatch(textOf(result), /\bcut\b/);
+    assert.deepEqual(JSON.parse(textOf(result, 0)), all);
+    assert.equal(textOf(result, 1), out.blocks[1]);
   } finally {
     await h.done();
   }
