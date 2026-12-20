@@ -7,7 +7,7 @@ import { callTool, cutText, RESULT_CUT_CHARS, type CallContext, type CallResult 
 import { createCatalog } from '../dist/catalog.js';
 import { SocrataClient } from '../dist/client.js';
 import { SourceState } from '../dist/state.js';
-import { CALL } from '../dist/words.js';
+import { CALL, CALL_TOOL } from '../dist/words.js';
 import { at } from './root.js';
 import { FIXTURE, rowsResult, startStub, type CallReply, type Stub, type StubOptions } from './stub.js';
 
@@ -486,4 +486,45 @@ test('D5: a dataset pack\'s metadata, query and metrics calls are sent, each wit
   } finally {
     await h.done();
   }
+});
+
+// G3 D6 (F10): "cut" is said only when rows were dropped. A JSON result with rows that is over the limit only for
+// its layout, and fits whole once written again, keeps every row, and its sentence says it was re-formatted.
+test('F10: a JSON result over the limit only for its layout keeps every row, says it was re-formatted, and says no "cut"', async () => {
+  const all = rows(300);
+  const wide = JSON.stringify(all, null, 10);
+  assert.ok(wide.length > RESULT_CUT_CHARS, 'the rows written with ten spaces are over the limit');
+  assert.ok(JSON.stringify(all, null, 2).length < RESULT_CUT_CHARS - 1000, 'the rows fit when written with two spaces');
+  const out = cutText(wide);
+  assert.equal(out.blocks.length, 2);
+  assert.deepEqual(JSON.parse(out.blocks[0] ?? ''), all, 'every row kept');
+  assert.equal(out.kept, undefined);
+  const reformatted = (CALL as unknown as { reformatted?: (limit: string) => string }).reformatted;
+  assert.equal(typeof reformatted, 'function', 'CALL.reformatted is the sentence');
+  assert.equal(out.blocks[1], reformatted?.(RESULT_CUT_CHARS.toLocaleString('en-US')));
+  assert.doesNotMatch(out.blocks[1] ?? '', /\bcut\b/);
+  assert.ok((out.blocks[0]?.length ?? 0) + (out.blocks[1]?.length ?? 0) <= RESULT_CUT_CHARS);
+
+  const h = await harness(LOADED, { call: () => ({ kind: 'result', result: { content: [{ type: 'text', text: wide }] } }) });
+  try {
+    const result = await callTool(h.ctx, 'data_cityofnewyork_us__get_data', { type: 'query', dataset_id: '43nn-pn8j' });
+    assert.deepEqual(JSON.parse(textOf(result).split('\n').slice(0, -1).join('\n')), all);
+    assert.doesNotMatch(textOf(result), /\bcut\b/);
+  } finally {
+    await h.done();
+  }
+});
+
+test('F10: when rows are dropped the sentence says cut, with the rows kept of the total', () => {
+  const all = rows(2000);
+  const out = cutText(JSON.stringify(all));
+  assert.ok(out.kept !== undefined && out.total === 2000 && out.kept < 2000);
+  assert.equal(out.blocks[1], CALL.cutRows(out.kept, 2000, RESULT_CUT_CHARS.toLocaleString('en-US')));
+});
+
+test('F10: call_tool\'s description names both cuts: by rows for JSON with rows, by characters for any other text', () => {
+  const d = CALL_TOOL.description(RESULT_CUT_CHARS.toLocaleString('en-US'));
+  assert.match(d, /JSON with rows is cut by rows/);
+  assert.match(d, /any other text is cut by characters/);
+  assert.match(d, /the result says so/);
 });
