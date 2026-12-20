@@ -129,3 +129,18 @@ export const SETTINGS = {
   serverScheme: 'The setting --server needs an https address; an http address is accepted only for this machine (localhost).',
   serverCredential: 'The setting --server takes no user name or password in its address: this version reads no credential.',
 } as const;
+
+/** The client's sentences for a call that has no result. Each says what was and was not sent. */
+export const CLIENT = {
+  timeLimit: (seconds: number): string =>
+    `The Socrata server sent no answer within ${seconds} seconds, so this client stopped the call; it was not sent again. Try a smaller request, or try later.`,
+  busy: (retryAfterSeconds: number | undefined): string =>
+    'The Socrata server asked for fewer requests (it answered "too many requests"), so the call has no result, and this client did not send it again.' +
+    (retryAfterSeconds === undefined
+      ? ' The server gave no time to wait before the next request.'
+      : ` The server asked that the next request wait ${retryAfterSeconds} ${retryAfterSeconds === 1 ? 'second' : 'seconds'}.`),
+  budget: (max: number): string => `This run's limit of ${max} requests to the Socrata server is reached, so the call was not sent.`,
+  closed: 'This server is ending its connection to the Socrata server, so the call was not sent.',
+  http: (status: number): string => `The Socrata server answered with HTTP status ${status}, so the call has no result; it was not sent again.`,
+  unreachable: 'The Socrata server could not be reached, so the call has no result; it was not sent again.',
+} as const;
