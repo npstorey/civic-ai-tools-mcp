@@ -54,7 +54,7 @@ test('P5 C1: every count the README states equals the count derived from the ven
 test('P5 C1: the README says "inventory", and that the directory\'s servers are not reached, with no count of the directory', () => {
   const text = README();
   assert.match(text, /\binventory\b/);
-  const directory = text.split(/(?<=[.:])\s+/).filter((s) => /director(y|ies)/i.test(s));
+  const directory = text.replace(/\s+/g, ' ').split(/(?<=[.:]) /).filter((s) => /director(y|ies)/i.test(s));
   assert.ok(directory.length > 0, 'a sentence names the directory');
   assert.ok(directory.some((s) => /servers .*are not reached/i.test(s)), `the directory sentence: ${directory.join(' | ')}`);
   assert.deepEqual(directory.filter((s) => /\d/.test(s)), [], 'no sentence that names the directory holds a number');
