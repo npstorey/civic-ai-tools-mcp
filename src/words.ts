@@ -171,6 +171,9 @@ export const CALL = {
     (dataset === undefined ? '.' : `, and in it only the dataset ${dataset}.`),
   fetchForms: (portal: string): string =>
     `A fetch identifier is sent only in one of these forms: dataset:${portal}:<dataset id>, record:${portal}:<dataset id>:<row id>, or a bare dataset id, which is read on ${portal}.`,
+  catalogRefused: (portal: string, dataset: string, baseAlias: string): string =>
+    `This source reads only the dataset ${dataset} in the portal ${portal}, and a catalog search covers the whole portal, so the call was not sent. ` +
+    `The catalog search of the base server, ${baseAlias}, covers the portal; load_source asks the person before ${baseAlias} is loaded.`,
   pinsDiffer: (host: string, differences: readonly string[]): string =>
     `The Socrata server at ${host} differs from the server this source was checked against, so the call was not sent. Differences: ${differences.join('; ')}.`,
   pinDifference: (member: string, pinned: string, observed: string | undefined): string =>

@@ -454,6 +454,7 @@ test('D5: a dataset pack\'s catalog search is refused unsent, naming the base se
       assert.match(textOf(result), /catalog search covers the whole portal/, type);
       assert.match(textOf(result), /\bsocrata\b/, `${type}: names the base server`);
       assert.match(textOf(result), /not sent/, type);
+      assert.equal(textOf(result), CALL.catalogRefused(NYC, 'dg92-zbpx', 'socrata'), type);
     }
     for (const args of [{ query: 'restaurants' }, { type: 'rows' }, { type: 7 }]) {
       const result = await callTool(h.ctx, 'nyc_record__get_data', args);

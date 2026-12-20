@@ -13,6 +13,9 @@
 //   with the prefix as written here, the portal equal to the pack's, and the dataset id a four-by-four. Every other
 //   form (a URL, `<host>:<id>`, a prefix in another case) is refused unsent, whatever portal it seems to name: the
 //   rule does not depend on how the server parses a form.
+// - ONE DATASET. For a pack fixed to one dataset, a `get_data` call is sent only with a `type` whose branch in the
+//   Socrata server reads the call's `dataset_id`: `metadata`, `query` and `metrics`. A `catalog` search reads the
+//   whole portal and passes no dataset on, so it is refused unsent, and so is any other type.
 // - FILL A FETCH. For such a pack, a bare dataset id (a four-by-four) is a fetch whose portal was omitted: it is sent
 //   as `dataset:<portal>:<id>`.
 import type { CivicManifestEntry } from '@typedstandards/civic-typed-router';
@@ -84,9 +87,13 @@ export function fetchIdFor(portal: string, id: unknown): { readonly id: string; 
   return undefined;
 }
 
+/** The `get_data` types whose branch in the Socrata server reads the call's `dataset_id` (its `get_data` handler):
+ *  the only types a pack fixed to one dataset sends. */
+const DATASET_TYPES: ReadonlySet<unknown> = new Set(['metadata', 'query', 'metrics']);
+
 export type FilterOutcome =
   | { readonly ok: true; readonly args: Record<string, unknown>; readonly filled: readonly string[] }
-  | { readonly ok: false; readonly fetchForms?: true };
+  | { readonly ok: false; readonly fetchForms?: true; readonly catalog?: true };
 
 /** Applies a pack's filter to a call of its base tool `upstream`: the arguments to send, with the pack's values filled
  *  in, or a refusal. `args` is not changed. */
@@ -107,6 +114,9 @@ export function applyPackFilter(filter: PackFilter, upstream: string, args: Read
       if (out[key] !== undefined && out[key] !== null && normalize(String(out[key])) !== filter.portal) return { ok: false };
     }
     if (filter.datasetId !== undefined && String(out.dataset_id).trim() !== filter.datasetId) return { ok: false };
+    if (filter.datasetId !== undefined && !DATASET_TYPES.has(out.type)) {
+      return typeof out.type === 'string' && out.type.trim().toLowerCase() === 'catalog' ? { ok: false, catalog: true } : { ok: false };
+    }
     return { ok: true, args: out, filled };
   }
   if (upstream === 'fetch') {
