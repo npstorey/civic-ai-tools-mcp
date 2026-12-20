@@ -54,7 +54,23 @@ All notable changes to this package are recorded here. The format follows
   pack's own tools.
 - A slot for the hosted server's operator statement, shown on the form for that host with its address and the date
   it was read; empty in this release, so the form names the host and what the inventory states.
+- The README, for a person installing the server in Claude Code: the four tools, the inventory and its counts derived
+  from the vendored file, the sentence that the directory's servers are not reached, two install lines (bare, and with
+  `--allow server:socrata`) and the from-source form, beside who receives a query, the settings, and that answers carry
+  no signed record yet. A test holds its counts to the derived ones, its install lines and its words.
+- `docs/privacy.md`: what leaves the machine, to whom and when, and what the logs hold, each claim naming the file that
+  holds it; a test fails if a file it names does not exist.
+- The run's request count on stderr when the process ends: the total of requests sent to the Socrata server and the
+  count per JSON-RPC method name, names and numbers only.
+- Tests: the tool words as a client reads them (the inventory, derived counts, the directory sentence), and a canary
+  census: a string placed in a question, arguments and a result appears in no stderr line and no file written during a
+  session through the built server, approved by `--allow` and by the form.
 
 ### Changed
 
 - Node 22 or later.
+- A pack's portal rule in the load result names its one portal, and its one dataset for a pack that reads one; what a
+  call that leaves them out is given; and that a call naming another portal or another dataset is refused and not
+  sent. The pack guidance's opening names the dataset too.
+- The load result's no-record sentence says answers through this server carry no signed record yet, and the
+  civic-ai-tools website's answers do.
