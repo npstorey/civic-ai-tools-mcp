@@ -38,7 +38,9 @@ address.
   them out, and a call naming another portal or dataset is refused before anything is sent (`src/pack-filter.ts`). A
   call to a source that is not loaded is refused before anything is sent.
 - **When the process ends,** the client sends one request that ends its connection at the server
-  (`src/client.ts`, `endSessionOnExit`).
+  (`src/client.ts`, `endSessionOnExit`). If a call is still in flight then, the MCP client library first sends a
+  notice that the call is cancelled (`notifications/cancelled`), which carries that request's id and the reason
+  `Closing`, and none of the call's arguments.
 
 ## What each request carries
 
