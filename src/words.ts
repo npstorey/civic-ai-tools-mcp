@@ -253,7 +253,7 @@ export const LOAD = {
       ? `This source reads one portal, ${portal}. call_tool fills the portal in when a call leaves it out, and refuses a call that names another portal: such a call is not sent.`
       : `This source reads one portal, ${portal}, and one dataset in it, ${dataset}. call_tool fills the portal and the dataset in when a call leaves them out, and refuses a call that names another portal or another dataset: such a call is not sent.`,
   citation: (citation: string): string => `Cite results by ${citation}.`,
-  noRecord: 'Answers through this server carry no signed record.',
+  noRecord: 'Answers through this server carry no signed record yet. Answers on the civic-ai-tools website carry one.',
   guidanceHeading: (alias: string): string => `GUIDANCE for ${alias}, from the Socrata server (read it before calling):`,
   packGuidanceIntro: (portal: string, dataset: string | undefined): string =>
     `The Socrata server's guidance below is written for every Socrata portal. This source reads only ${portal}` +
