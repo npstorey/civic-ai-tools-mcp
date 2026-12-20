@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { CALL_TIME_LIMIT_MS, ClientError, MAX_IN_FLIGHT, SocrataClient, retryAfterSeconds } from '../dist/client.js';
 import { CLIENT } from '../dist/words.js';
 import { at } from './root.js';
@@ -223,5 +225,27 @@ test('C4: the stdio server opens no connection at startup, and its end sends not
     assert.equal(stub.requests.length, 0);
   } finally {
     await stub.close();
+  }
+});
+
+test('C4 (e): a server that never answers the handshake yields the time-limit sentence, one request', async () => {
+  const sockets = new Set<import('node:net').Socket>();
+  let seen = 0;
+  const server = createServer(() => {
+    seen += 1;
+  });
+  server.on('connection', (s) => sockets.add(s));
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address() as AddressInfo;
+  const client = new SocrataClient({ endpoint: new URL(`http://127.0.0.1:${port}/mcp`), name: 'n', version: 'v', timeLimitMs: 300 });
+  try {
+    const started = performance.now();
+    await assert.rejects(client.firstContact(), (err: unknown) => err instanceof ClientError && err.failure === 'time-limit' && err.sentence === CLIENT.timeLimit(1));
+    assert.ok(performance.now() - started < 2_000);
+    assert.equal(seen, 1);
+  } finally {
+    await client.close();
+    for (const s of sockets) s.destroy();
+    await new Promise<void>((r) => server.close(() => r()));
   }
 });
