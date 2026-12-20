@@ -56,6 +56,19 @@ test('C5: "directory" appears only in the sentence that says its servers are not
   assert.match(sentence, /does not reach them/);
 });
 
+/** A text's sentences: each ends at a full stop or semicolon followed by a space, or at the end. */
+const sentences = (text: string): string[] => text.split(/(?<=[.;])\s+/).filter((x) => x !== '');
+
+test('C5: a sentence that names the directory holds no count and no inventory entries', () => {
+  // The directory is a separate list, not in the inventory file: no number of it can be derived, and no sentence
+  // may tie it to the inventory's entries.
+  const find = FIND_TOOL.description(createCatalog({}).counts, FIND_TOP);
+  const named = [find, ...literals().map((l) => l.text)].flatMap(sentences).filter((x) => /director(y|ies)/i.test(x));
+  assert.ok(named.length > 0, 'a sentence names the directory');
+  assert.deepEqual(named.filter((x) => /\d|\bentr(y|ies)\b|\$\{/.test(x)), []);
+  assert.ok(named.some((x) => /not reached/.test(x)), 'the directory sentence says its servers are not reached');
+});
+
 test('C5: the tool words say "inventory" and give the counts derived from the file', () => {
   const server = raw.entries.find((e) => e.kind === 'server' && e.sourceId === 'socrata');
   assert.ok(server);
