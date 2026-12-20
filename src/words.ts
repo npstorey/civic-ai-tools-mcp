@@ -144,3 +144,27 @@ export const CLIENT = {
   http: (status: number): string => `The Socrata server answered with HTTP status ${status}, so the call has no result; it was not sent again.`,
   unreachable: 'The Socrata server could not be reached, so the call has no result; it was not sent again.',
 } as const;
+
+/** call_tool's sentences. Each refusal says that nothing was sent. */
+export const CALL = {
+  notAName: 'call_tool needs "name", the full name of a loaded source\'s tool as load_source listed it, so nothing was sent.',
+  unknownName:
+    'No source this server can call has a tool by that name, so nothing was sent. Call a tool by the full name load_source listed for it (<alias>__<tool>).',
+  ambiguous: (candidates: readonly string[]): string =>
+    `More than one source has a tool by that name, so nothing was sent. Call it by its full name: ${candidates.join(' or ')}.`,
+  fullName: (exposed: string): string => `call_tool takes a tool's full name, so nothing was sent. Call it as ${exposed}.`,
+  notLoaded: (alias: string): string =>
+    `${alias} is not loaded, so nothing was sent. Call load_source with "${alias}" first: it asks the person before anything is sent to the source.`,
+  packRefused: (portal: string, dataset: string | undefined): string =>
+    `This call names a portal, dataset or identifier outside what its source reads, so it was not sent. The source reads only the portal ${portal}` +
+    (dataset === undefined ? '.' : `, and in it only the dataset ${dataset}.`),
+  pinsDiffer: (host: string, differences: readonly string[]): string =>
+    `The Socrata server at ${host} differs from the server this source was checked against, so the call was not sent. Differences: ${differences.join('; ')}.`,
+  pinDifference: (member: string, pinned: string, observed: string | undefined): string =>
+    `${member} is ${observed === undefined ? 'not stated by the server' : `"${observed}" at the server`}, pinned "${pinned}"`,
+  noPins: 'This source states no pins to check its server against, so the call was not sent.',
+  cutRows: (kept: number, total: number, limit: string): string =>
+    `This result was cut to its first ${kept} of ${total} rows, to stay within ${limit} characters. The fields beside the rows are the server's, for the whole answer. For more rows, ask for fewer columns, or page with offset.`,
+  cutCharacters: (limit: string): string =>
+    `This result was cut at ${limit} characters, so it ends mid-way and is not complete. Ask for fewer rows or fewer columns.`,
+} as const;

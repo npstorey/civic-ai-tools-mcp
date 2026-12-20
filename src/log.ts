@@ -2,7 +2,7 @@
 // The field types hold that line: a tool event carries a tool name from a fixed set and numbers or booleans.
 
 /** The tools a log line may name. */
-export type ToolName = 'find_source' | 'describe_source' | 'call_tool';
+export type ToolName = 'find_source' | 'describe_source';
 
 /** The HTTP methods a request to the Socrata server may use. */
 export type HttpMethod = 'POST' | 'DELETE' | 'GET' | 'OTHER';
@@ -58,4 +58,12 @@ export function logUpstream(method: HttpMethod, rpc: RpcName, f: LogFields): voi
 /** The byte length of a value's JSON, or of a string itself. */
 export function byteSize(value: unknown): number {
   return Buffer.byteLength(typeof value === 'string' ? value : (JSON.stringify(value) ?? ''), 'utf8');
+}
+
+/** How a call_tool call ended, from a fixed set. */
+export type CallOutcomeName = 'sent' | 'not-a-name' | 'unknown-name' | 'not-loaded' | 'pack-refused' | 'pins-differ' | 'client-failed';
+
+/** One call_tool call: its outcome, and sizes, counts and time. */
+export function logCall(outcome: CallOutcomeName, f: LogFields): void {
+  write(`tool name=call_tool outcome=${outcome}${fields(f)}`);
 }
