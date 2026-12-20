@@ -5,8 +5,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { resolveAllow } from '../dist/approval.js';
+import { APPROVAL_BOUND_MS, resolveAllow } from '../dist/approval.js';
 import { createCatalog } from '../dist/catalog.js';
+import { FIND_TOP } from '../dist/find.js';
 import { DEFAULT_SERVER } from '../dist/settings.js';
 import { SETTINGS } from '../dist/words.js';
 import { at } from './root.js';
@@ -140,4 +141,28 @@ test('P5 C1 (G1 D4): the README names Claude Code, the client it was tested in, 
   assert.deepEqual(others.filter((p) => p.test(text)).map(String), []);
   // "Claude" appears only as "Claude Code".
   assert.doesNotMatch(text.replaceAll('Claude Code', ''), /\bclaude\b(?! mcp add)/i);
+});
+
+/** A count as the documents write it: in digits, or as a word up to twenty. */
+const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+function readNumber(word: string): number {
+  return /^\d+$/.test(word) ? Number(word) : NUMBER_WORDS.indexOf(word.toLowerCase());
+}
+
+/** Every number `pattern` reads in `text`, at least one. */
+function numbersIn(text: string, pattern: RegExp, what: string): number[] {
+  const found = [...text.replace(/\s+/g, ' ').matchAll(pattern)].map((m) => readNumber(m[1] ?? ''));
+  assert.ok(found.length > 0, `${what} is stated`);
+  return found;
+}
+
+test('G3 D6 (F9): the README\'s "up to ten" is FIND_TOP and its "60 seconds" is APPROVAL_BOUND_MS', () => {
+  const text = README();
+  for (const n of numbersIn(text, /\breturns up to (\w+)\b/g, 'find_source\'s most results')) assert.equal(n, FIND_TOP);
+  for (const n of numbersIn(text, /\bwithin (\w+) seconds\b/g, 'the form\'s bound')) assert.equal(n, APPROVAL_BOUND_MS / 1000);
+});
+
+test('G3 D6 (F9): docs/privacy.md\'s "60 seconds" is APPROVAL_BOUND_MS', () => {
+  const text = readFileSync(at('docs', 'privacy.md'), 'utf8');
+  for (const n of numbersIn(text, /\bwithin (\w+) seconds\b/g, 'the form\'s bound')) assert.equal(n, APPROVAL_BOUND_MS / 1000);
 });
