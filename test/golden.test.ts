@@ -1,9 +1,11 @@
 // C1, AC1: golden outputs of the built server, over the in-memory transport.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { firstSentence } from '../dist/approval.js';
 import { createCatalog } from '../dist/catalog.js';
 import { SocrataClient } from '../dist/client.js';
 import { createRuntime } from '../dist/server.js';
+import { FIND_RESULT } from '../dist/words.js';
 import { assertGolden, callText, openSession, type Session } from './session.js';
 import { startStub } from './stub.js';
 
@@ -93,4 +95,26 @@ test('C1: an alias outside the callable set returns a line naming find_source, t
     assert.deepEqual(rest, []);
   }
   await s.close();
+});
+
+// G3 D6 (F5): find_source's one line per entry is the description's first sentence, read as the approval form reads
+// it: a one-letter abbreviation such as "U.S." ends no sentence.
+const US_ENTRIES = ['healthdata_gov', 'data_va_gov', 'data_transportation_gov', 'agtransport_usda_gov', 'opendata_fcc_gov'] as const;
+
+test('F5: find_source\'s line for an entry whose description says "U.S." is its whole first sentence, as on the form', async () => {
+  const catalog = createCatalog({});
+  const s = await openSession();
+  try {
+    for (const alias of US_ENTRIES) {
+      const entry = catalog.byAlias.get(alias);
+      assert.ok(entry, `${alias} is callable`);
+      const out = await callText(s, 'find_source', { query: entry.displayName });
+      const line = out.split('\n').find((l) => l.startsWith(`- ${alias}: `));
+      assert.ok(line !== undefined, `${alias} is found by its name`);
+      assert.equal(line, FIND_RESULT.line(alias, entry.displayName, firstSentence(entry.description)), alias);
+      assert.doesNotMatch(line, /\bU\.S\.$/, `${alias}: not cut at "U.S."`);
+    }
+  } finally {
+    await s.close();
+  }
 });
