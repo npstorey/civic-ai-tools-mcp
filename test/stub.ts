@@ -1,6 +1,6 @@
 // A recording stub of the Socrata MCP server on 127.0.0.1: 2025-era Streamable HTTP with a session id, the tool list
-// captured from the server (test/fixtures/socrata-tools.json, which matches the inventory's pins), and a tools/call
-// handler each test sets. It records every request and the most requests it held open at once. Tests send nothing
+// captured from the server (test/fixtures/socrata-tools.json, which matches the inventory's pins), its skill-guidance
+// prompt as captured (test/fixtures/socrata-guidance.json), and a tools/call handler each test sets. It records every request and the most requests it held open at once. Tests send nothing
 // to any other address.
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ export interface Recorded {
   readonly userAgent: string | undefined;
   readonly sessionId: string | undefined;
   readonly accept: string | undefined;
-  /** The JSON-RPC params, for initialize and tools/call. */
+  /** The JSON-RPC params, for initialize, tools/call and prompts/get. */
   readonly params: Record<string, unknown> | undefined;
 }
 
@@ -27,6 +27,8 @@ export interface StubOptions {
   readonly tools?: readonly unknown[];
   readonly serverInfo?: { readonly name: string; readonly version: string };
   readonly call?: (params: Record<string, unknown>) => CallReply;
+  /** The prompts/get result; the captured skill guidance by default. */
+  readonly prompt?: Record<string, unknown>;
 }
 
 export interface Stub {
@@ -47,6 +49,10 @@ interface Fixture {
 }
 
 export const FIXTURE: Fixture = JSON.parse(readFileSync(at('test', 'fixtures', 'socrata-tools.json'), 'utf8')) as Fixture;
+
+/** The Socrata server's skill-guidance prompt result, as captured from it. */
+export const GUIDANCE: { readonly description: string; readonly messages: ReadonlyArray<{ role: string; content: { type: string; text: string } }> } =
+  JSON.parse(readFileSync(at('test', 'fixtures', 'socrata-guidance.json'), 'utf8')) as typeof GUIDANCE;
 
 export const rowsResult = (rows: readonly unknown[]): Record<string, unknown> => ({
   content: [{ type: 'text', text: JSON.stringify({ data: rows, returned_rows: rows.length }) }],
@@ -92,7 +98,7 @@ export async function startStub(options: StubOptions = {}): Promise<Stub> {
         userAgent: header('user-agent'),
         sessionId: header('mcp-session-id'),
         accept: header('accept'),
-        params: rpc === 'initialize' || rpc === 'tools/call' ? params : undefined,
+        params: rpc === 'initialize' || rpc === 'tools/call' || rpc === 'prompts/get' ? params : undefined,
       });
       if (req.method === 'DELETE') {
         res.writeHead(200).end();
@@ -121,6 +127,9 @@ export async function startStub(options: StubOptions = {}): Promise<Stub> {
           return;
         case 'tools/list':
           json({ tools });
+          return;
+        case 'prompts/get':
+          json(options.prompt ?? (GUIDANCE as unknown as Record<string, unknown>));
           return;
         case 'tools/call': {
           const reply = call(params ?? {});

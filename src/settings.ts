@@ -11,6 +11,9 @@ export interface Settings {
   readonly server?: string;
   /** Another build of the router (the path of its package), loaded in place of the pinned one. */
   readonly routerPath?: string;
+  /** The --allow values, in order: a source's alias, or `server:<alias>` for every source on a server. Checked against
+   *  the inventory once it is loaded (`resolveAllow`, src/approval.ts). */
+  readonly allow?: readonly string[];
 }
 
 /** A command line this server cannot run with: the message to print. */
@@ -18,7 +21,7 @@ export class SettingsError extends Error {
   override readonly name = 'SettingsError';
 }
 
-const FLAGS = { '--inventory': 'inventoryPath', '--server': 'server', '--router': 'routerPath' } as const;
+const FLAGS = { '--inventory': 'inventoryPath', '--server': 'server', '--router': 'routerPath', '--allow': 'allow' } as const;
 type Flag = keyof typeof FLAGS;
 const isFlag = (arg: string): arg is Flag => Object.hasOwn(FLAGS, arg);
 
@@ -42,10 +45,10 @@ export function checkServerAddress(value: string): string {
   return url.href;
 }
 
-/** Reads `--inventory`, `--server` and `--router`, each as `--flag <value>` or `--flag=<value>`, each at most once.
- *  Any other argument is refused, never ignored. */
+/** Reads `--inventory`, `--server` and `--router`, each at most once, and `--allow`, as often as given; each as
+ *  `--flag <value>` or `--flag=<value>`. Any other argument is refused, never ignored. */
 export function parseSettings(argv: readonly string[]): Settings {
-  const out: { inventoryPath?: string; server?: string; routerPath?: string } = {};
+  const out: { inventoryPath?: string; server?: string; routerPath?: string; allow?: string[] } = {};
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] ?? '';
     const eq = arg.indexOf('=');
@@ -60,6 +63,10 @@ export function parseSettings(argv: readonly string[]): Settings {
     }
     if (value === undefined || value === '') throw new SettingsError(`${SETTINGS.missingValue(flag)}\n${SETTINGS.usage}`);
     const key = FLAGS[flag];
+    if (key === 'allow') {
+      out.allow = [...(out.allow ?? []), value];
+      continue;
+    }
     if (out[key] !== undefined) throw new SettingsError(`${SETTINGS.repeated(flag)}\n${SETTINGS.usage}`);
     out[key] = key === 'server' ? checkServerAddress(value) : value;
   }

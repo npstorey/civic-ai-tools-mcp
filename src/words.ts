@@ -119,7 +119,7 @@ export function provenanceLine(p: ProvenanceFacts): string {
 
 export const SETTINGS = {
   usage:
-    'Usage: civic-ai-tools-mcp [--inventory <path to an inventory file>] [--server <address of a Socrata MCP server>] [--router <path to a router build>]',
+    'Usage: civic-ai-tools-mcp [--inventory <path to an inventory file>] [--server <address of a Socrata MCP server>] [--router <path to a router build>] [--allow <alias> | --allow server:<alias>]...',
   missingValue: (flag: string): string => `The setting ${flag} needs a value.`,
   unknown: (arg: string): string => `Unknown setting: ${arg}.`,
   repeated: (flag: string): string => `The setting ${flag} is given more than once.`,
@@ -128,6 +128,12 @@ export const SETTINGS = {
   serverNotAddress: 'The setting --server needs a full address, such as https://example.org/mcp.',
   serverScheme: 'The setting --server needs an https address; an http address is accepted only for this machine (localhost).',
   serverCredential: 'The setting --server takes no user name or password in its address: this version reads no credential.',
+  allowUnknown: (value: string): string =>
+    `The setting --allow ${value} names no source this server can call. Give a source's alias as find_source returns it, or server:<alias> for every source on a server.`,
+  allowUnknownServer: (value: string): string =>
+    `The setting --allow ${value} names no server this server can call. After server:, give the alias of a server, such as the Socrata server's.`,
+  /** The startup line's last sentence: what loads without the form. */
+  allowed: (lines: readonly string[]): string => `Allowed by --allow: ${lines.length === 0 ? 'none' : lines.join(', ')}.`,
 } as const;
 
 /** The client's sentences for a call that has no result. Each says what was and was not sent. */
@@ -169,4 +175,85 @@ export const CALL = {
     `This result was cut to its first ${kept} of ${total} rows, to stay within ${limit} characters. The fields beside the rows are the server's, for the whole answer. For more rows, ask for fewer columns, or page with offset.`,
   cutCharacters: (limit: string): string =>
     `This result was cut at ${limit} characters, so it ends mid-way and is not complete. Ask for fewer rows or fewer columns.`,
+} as const;
+
+/** How long an approval lasts. */
+export const APPROVAL_SCOPE = 'for this question';
+
+export const LOAD_TOOL = {
+  title: 'Load a civic data source (asks the person first)',
+  description:
+    'Load one source by the alias find_source returned, so that its tools can be called through call_tool. ' +
+    "The person is asked first, in a form, unless this server's configuration allows the source (--allow); nothing is sent to the source before that. " +
+    `An approval lasts ${APPROVAL_SCOPE}. ` +
+    "The result carries the source's guidance, then its tools' full names and their schemas: read the guidance before calling.",
+  alias: 'An alias from a find_source result.',
+} as const;
+
+export const CALL_TOOL = {
+  title: "Call a loaded source's tool",
+  description: (limit: string): string =>
+    'Call one tool of a source that load_source loaded. "name" is the tool\'s full name as load_source listed it (<alias>__<tool>); ' +
+    '"arguments" are that tool\'s arguments, as its schema in the load_source result states them. ' +
+    'A call to a source that is not loaded, or outside the one portal a portal pack reads, is refused before anything is sent. ' +
+    `A result over ${limit} characters is cut by rows, and the result says so.`,
+  name: "The tool's full name, <alias>__<tool>, as load_source listed it.",
+  arguments: "The tool's arguments, as its schema in the load_source result states them.",
+} as const;
+
+/** The approval form, as the person reads it. */
+export const APPROVAL_FORM = {
+  asks: (name: string, alias: string): string => `The AI asks to use ${name} (alias ${alias}). Nothing has been sent to it yet.`,
+  publisher: (publisher: string): string => `Publisher: ${publisher}.`,
+  whatItIs: (description: string): string => `What it is: ${description}`,
+  runsServer: (host: string): string => `If you accept, the AI's queries go to the Socrata MCP server at ${host}, which sends each one on to the portal it names.`,
+  runsPack: (host: string, portal: string): string =>
+    `If you accept, the AI's queries go to the Socrata MCP server at ${host}, which sends them on to the portal ${portal}.`,
+  serverStatement: (host: string, text: string, readOn: string, url: string): string =>
+    `The operator of the Socrata MCP server at ${host}. Its statement, read ${readOn}, says: ${text} (${url})`,
+  choices: (seconds: number): string =>
+    `Accept allows this source ${APPROVAL_SCOPE}. Decline allows nothing. If no answer arrives within ${seconds} seconds, nothing is allowed.`,
+  boxTitle: 'Also allow every other source on this server',
+  boxDescription: (serverName: string, host: string): string =>
+    `Tick this to allow every source on ${serverName} at ${host}, not only this one, ${APPROVAL_SCOPE}. Decline allows nothing, ticked or not.`,
+} as const;
+
+/** load_source's sentences. Each outcome that is not a load says that nothing was sent. */
+export const LOAD = {
+  unknownAlias: 'No inventory entry this server can call has that alias, so nothing was loaded and nothing was sent. Call find_source to get an alias.',
+  loaded: (alias: string, name: string, how: string): string =>
+    `Loaded ${alias} (${name}). ${how} Its tools are now callable through call_tool, by the full names listed below.`,
+  byForm: `The person approved it ${APPROVAL_SCOPE}.`,
+  byFormServer: (serverName: string): string => `The person approved every source on ${serverName} ${APPROVAL_SCOPE}.`,
+  byAllow: (line: string): string =>
+    `The setting ${line} allows it: it applies ${APPROVAL_SCOPE}, and each time the app starts this server with that setting.`,
+  byEarlier: `It was approved earlier; the approval lasts ${APPROVAL_SCOPE}.`,
+  alreadyLoaded: (alias: string): string =>
+    `${alias} is already loaded, so nothing was sent. Its tools and its guidance are unchanged: they are in the earlier load_source result. Its approval lasts ${APPROVAL_SCOPE}.`,
+  declined: (alias: string, _base: { readonly alias: string; readonly name: string } | undefined): string =>
+    `${alias} is unavailable for this question, so nothing was loaded. Do not call load_source for it again. ` +
+    'In your answer, say what could not be checked without it.',
+  cancelled: (alias: string): string =>
+    `${alias} is unavailable for this question, because no answer about it arrived in time or the reader could not be asked. ` +
+    'Do not call load_source for it again. In your answer, say what could not be checked without it.',
+  noAnswer: (alias: string, _seconds: number): string =>
+    `${alias} is unavailable for this question, because no answer about it arrived in time or the reader could not be asked. ` +
+    'Do not call load_source for it again. In your answer, say what could not be checked without it.',
+  needsAllow: (alias: string, server: { readonly alias: string; readonly name: string }): string =>
+    `${alias} was not loaded, and nothing was sent to it: this client cannot show the approval form, and this server's configuration does not allow this source. ` +
+    `To allow it, the person adds one of these to this server's arguments in their MCP configuration and restarts the app: ` +
+    `--allow ${alias} (this source only), or --allow server:${server.alias} (every source on ${server.name}). ` +
+    'A setting added there applies each time the app starts this server. Tell the person this, and in your answer say what could not be checked without it.',
+  failed: (alias: string, sentence: string): string => `${alias} was not loaded. ${sentence}`,
+  portalRule: (portal: string, dataset: string | undefined): string =>
+    `This source reads one portal, ${portal}` +
+    (dataset === undefined ? '' : `, and in it only the dataset ${dataset}`) +
+    ': call_tool fills the portal in when a call leaves it out, and refuses a call that names another.',
+  citation: (citation: string): string => `Cite results by ${citation}.`,
+  noRecord: 'Answers through this server carry no signed record.',
+  guidanceHeading: (alias: string): string => `GUIDANCE for ${alias}, from the Socrata server (read it before calling):`,
+  packGuidanceIntro: (portal: string): string =>
+    `The Socrata server's guidance below is written for every Socrata portal. This source reads only ${portal}: the section ONE SOCRATA PORTAL ONLY at its end says what of it does not apply here.`,
+  toolsHeading: 'TOOLS you can now call through call_tool:',
+  schemasHeading: 'TOOL SCHEMAS (JSON, one per tool):',
 } as const;

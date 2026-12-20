@@ -28,6 +28,7 @@ const REQUIRED: ReadonlyArray<keyof RouterModule> = [
   'readMcpEnv',
   'resolveCalledName',
   'checkBasePins',
+  'portalLockSectionFor',
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -1,25 +1,58 @@
 #!/usr/bin/env node
-// The stdio server: find_source and describe_source over the inventory this package carries.
+// The stdio server: find_source and describe_source over the inventory this package carries, and the runtime that
+// load_source and call_tool stand on.
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { McpServer, fromJsonSchema } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { allowedLines, Approvals, EMPTY_ALLOW, resolveAllow, type AllowList, type ApprovalOptions } from './approval.js';
 import { createCatalog, type Catalog } from './catalog.js';
 import { endSessionOnExit, SocrataClient } from './client.js';
 import { describeSource } from './describe.js';
 import { FIND_TOP, findSources } from './find.js';
+import type { LoadContext } from './load.js';
 import { byteSize, logConnection, logStartup, logTool } from './log.js';
 import { loadRouterBuild, pinnedRouter, type RouterBuild } from './router.js';
 import { parseSettings, SettingsError, type Settings } from './settings.js';
+import { SourceState } from './state.js';
+import { HOSTED_STATEMENT } from './statement.js';
 import { DESCRIBE_TOOL, FIND_TOOL, SETTINGS } from './words.js';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 
+/** load_source and call_tool reach a server outside this process, after the person's approval. */
+const REACHES_OUT = { readOnlyHint: false, destructiveHint: false, openWorldHint: true } as const;
+
 const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] });
 
-/** One server instance, for one connection, over the process's catalog. */
-export function createServer(catalog: Catalog, connection: number): McpServer {
-  const server = new McpServer({ name: catalog.info.name, version: catalog.info.version }, { capabilities: { tools: { listChanged: false } } });
+/** What every connection's server instance stands on, once per process: the catalog, the loaded sources, the one
+ *  client to the Socrata server and the approvals. */
+export type Runtime = LoadContext;
+
+export interface RuntimeOptions extends ApprovalOptions {
+  /** The client to the Socrata server; one to `catalog.server` by default, which sends nothing until it is used. */
+  readonly client?: LoadContext['client'];
+  readonly allow?: AllowList;
+}
+
+export function createRuntime(catalog: Catalog, options: RuntimeOptions = {}): Runtime {
+  const client = options.client ?? new SocrataClient({ endpoint: catalog.server, name: catalog.info.name, version: catalog.info.version });
+  const approvals = new Approvals(options.allow ?? EMPTY_ALLOW, {
+    ...(options.boundMs === undefined ? {} : { boundMs: options.boundMs }),
+    ...(options.now === undefined ? {} : { now: options.now }),
+    statement: 'statement' in options ? options.statement : HOSTED_STATEMENT,
+  });
+  return { catalog, state: new SourceState(), client, approvals };
+}
+
+/** One server instance, for one connection, over the process's runtime. */
+export function createServer(runtime: Runtime, connection: number): McpServer {
+  const { catalog } = runtime;
+  // The SDK's 2025-era input-required shim is off: on that era the approval asks within the call (src/approval.ts).
+  const server = new McpServer(
+    { name: catalog.info.name, version: catalog.info.version },
+    { capabilities: { tools: { listChanged: false } }, inputRequired: { legacyShim: false } },
+  );
   logConnection({ connection });
 
   server.registerTool(
@@ -70,6 +103,7 @@ export async function main(argv: readonly string[]): Promise<void> {
   let settings: Settings;
   let build: RouterBuild;
   let catalog: Catalog;
+  let allow: AllowList;
   try {
     settings = parseSettings(argv);
   } catch (err) {
@@ -92,13 +126,21 @@ export async function main(argv: readonly string[]): Promise<void> {
     process.exitCode = 2;
     return;
   }
-  logStartup(catalog.provenanceLine);
+  try {
+    allow = resolveAllow(settings.allow, catalog);
+  } catch (err) {
+    process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+    process.exitCode = 2;
+    return;
+  }
+  logStartup(catalog.provenanceLine, SETTINGS.allowed(allowedLines(allow)));
   // The process's one client to the Socrata server: it opens its connection at the first call that needs it, never
   // here, and ends its session when the process ends.
   const client = new SocrataClient({ endpoint: catalog.server, name: catalog.info.name, version: catalog.info.version });
   endSessionOnExit(client);
+  const runtime = createRuntime(catalog, { client, allow });
   let connections = 0;
-  serveStdio(() => createServer(catalog, (connections += 1)));
+  serveStdio(() => createServer(runtime, (connections += 1)));
 }
 
 function isEntryPoint(): boolean {

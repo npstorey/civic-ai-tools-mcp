@@ -390,6 +390,23 @@ export class SocrataClient {
     }
   }
 
+  /** One `prompts/get`: the prompt's text messages, joined by newlines. Throws `ClientError` when it has no result. */
+  async getPrompt(name: string, args: Record<string, string>): Promise<string> {
+    const controller = new AbortController();
+    try {
+      const { client } = await this.connection();
+      const result = await this.within(controller, () =>
+        client.getPrompt({ name, arguments: args }, { signal: controller.signal, timeout: this.backstop }),
+      );
+      return result.messages
+        .map((m) => (m.content.type === 'text' ? m.content.text : ''))
+        .filter((t) => t !== '')
+        .join('\n');
+    } catch (err) {
+      throw this.failure(err, controller);
+    }
+  }
+
   /** Ends the session at the server, then the local connection. Calls in flight are stopped first. Idempotent. */
   close(): Promise<void> {
     if (this.closing === undefined) {
