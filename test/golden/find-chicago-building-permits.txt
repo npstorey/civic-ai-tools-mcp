@@ -1,0 +1,3 @@
+Found 2 inventory entries, best match first. Call describe_source with an alias for its facts.
+- socrata: Socrata MCP Server. Socrata open data portals: records that cities and states publish, such as 311 requests, building permits, inspections, crime, housing violations, payroll, licenses and transit ridership.
+- data_cityofchicago_org: Chicago Open Data. Open data that the City of Chicago publishes on its Socrata portal, Chicago Open Data (data.cityofchicago.org): the portal's catalog of datasets, searched and queried with the portal fixed to data.cityofchicago.org.

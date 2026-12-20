@@ -1,0 +1,11 @@
+Name: NYC Open Data Portal (alias data_cityofnewyork_us).
+Publisher: not a field of this entry; the description on the next line names who publishes the data.
+What it covers: Open data that the City of New York publishes on its Socrata portal, NYC Open Data Portal (data.cityofnewyork.us): the portal's catalog of datasets, searched and queried with the portal fixed to data.cityofnewyork.us. Covers this one portal only. Place: New York State, United States.
+Freshness: Live: queries reach data.cityofnewyork.us when they are made (a row fetched by its ID may be reused for up to five minutes); each dataset updates on its publisher's schedule.
+Place: New York City, NYC, City of New York, New York (country US, level local).
+Where it runs: through Socrata MCP Server (alias socrata), a remote server at the address this package is set to reach, which sends each query on to the portal data.cityofnewyork.us.
+Who receives a call's arguments, in the order the data flows:
+- The operator of the Socrata MCP server. The inventory states no logging facts for it; it leaves them to that operator's own statement.
+- The operator of the portal data.cityofnewyork.us. The inventory states no logging facts for it; it leaves them to that operator's own statement.
+Tool names it offers: data_cityofnewyork_us__get_data, data_cityofnewyork_us__fetch.
+Inventory civic 2026-12-10.2 (canonical hash 46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934); router 0.13.1.

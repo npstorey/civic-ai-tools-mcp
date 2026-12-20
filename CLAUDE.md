@@ -50,6 +50,9 @@ The workflow reads no secret: never add a `secrets.` reference. Run `npm ci` bef
   from the vendored file. `test/scaffold.test.ts` refuses the current counts as literals in `src/`.
 - **The inventory is vendored, byte-equal to a hub tag.** `inventory/civic-inventory.json` and its `.sha256` sidecar
   come from the hub tag `civic-inventory/<version>` unchanged; a new version arrives as its own pull request that
-  replaces both files and the stated hash in `test/inventory.test.ts`. Never edit the file by hand.
-- **Network code lives only where a phase puts it.** `src/` opens no socket and imports no MCP SDK until the phase
-  that adds the client; `test/scaffold.test.ts` holds that line until then.
+  replaces both files, the stated hash in `test/inventory.test.ts` and `test/provenance.test.ts`, and the golden
+  files under `test/golden/`. Never edit the file by hand.
+- **Network code lives only where a phase puts it.** `src/` imports the MCP server package
+  (`@modelcontextprotocol/server`) and no other MCP SDK package, and opens no socket, until the phase that adds the
+  client; `test/scaffold.test.ts` holds that line, and `test/outbound.test.ts` counts zero outbound requests across a
+  session of the tools that contact nothing.

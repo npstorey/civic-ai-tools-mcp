@@ -7,7 +7,7 @@ belongs on the hub.
 
 ## Build and test
 
-Node 20 or later.
+Node 22 or later.
 
 ```
 npm ci

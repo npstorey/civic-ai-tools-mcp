@@ -1,0 +1,52 @@
+{
+  "tools": [
+    {
+      "name": "find_source",
+      "title": "Find a civic data source",
+      "description": "Search the civic-ai-tools inventory of civic data sources for the ones this server can call: 93 inventory entries, the Socrata server and 92 portal packs over it, each pack fixed to one Socrata portal. The search reads each entry's name and description, which name a portal, its place and the kinds of records it publishes, not single datasets: words for one dataset find the portals that may hold it. Returns up to 10 entries, best match first, each with its alias, name and one line. Reads only the inventory file this server carries, and contacts no source. The inventory's other 7 entries are not callable in this version, and find_source does not return them. The servers in the civic-ai-tools directory, a separate list that is not part of the inventory, are not reached by this server.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "A place and the kind of records wanted, in a few words."
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "describe_source",
+      "title": "Describe a civic data source",
+      "description": "Describe one entry of the civic-ai-tools inventory by the alias find_source returned: its name, publisher, what it covers, freshness, place, where it runs, who receives a call's arguments and what each states about logging, and its tool names. Ends with the inventory's id, version and canonical hash and the router's version. Reads only the inventory file this server carries, and contacts no source.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "description": "An alias from a find_source result."
+          }
+        },
+        "required": [
+          "alias"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  ]
+}

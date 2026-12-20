@@ -1,0 +1,71 @@
+// describe_source: an entry's facts from the inventory, and the run's provenance line.
+import { entryToolsInView, type CivicManifestEntry } from '@typedstandards/civic-typed-router';
+import type { Catalog } from './catalog.js';
+import { DESCRIBE_RESULT } from './words.js';
+
+type Hosting = CivicManifestEntry['hostings'][number];
+type Posture = Hosting['logging'][number];
+
+export interface DescribeOutcome {
+  readonly text: string;
+  readonly found: boolean;
+}
+
+/** The portal a pack reads: its `api.host`. Undefined for the server entry, which reads any portal. */
+function portalOf(entry: CivicManifestEntry): string | undefined {
+  return entry.base === undefined ? undefined : entry.api?.host;
+}
+
+function placeLine(entry: CivicManifestEntry): string {
+  const place = entry.place;
+  return place === undefined ? DESCRIBE_RESULT.placeNotStated : DESCRIBE_RESULT.place(place.names, place.country, place.level);
+}
+
+function runsLine(catalog: Catalog, entry: CivicManifestEntry): string {
+  if (entry.base === undefined) {
+    return entry.hostings.some((h) => h.kind === 'remote') ? DESCRIBE_RESULT.runsServer : DESCRIBE_RESULT.runsNotStated;
+  }
+  const base = catalog.bySourceId.get(entry.base);
+  const portal = portalOf(entry);
+  if (base === undefined || portal === undefined) return DESCRIBE_RESULT.runsNotStated;
+  return DESCRIBE_RESULT.runsPack(base.displayName, base.alias, portal, entry.api?.dataset);
+}
+
+function receiverLine(entry: CivicManifestEntry, posture: Posture): string {
+  if (posture.statedBy === 'manifest') {
+    return DESCRIBE_RESULT.statedHolder(
+      posture.holder,
+      DESCRIBE_RESULT.keeps[posture.keeps],
+      posture.retention,
+      posture.readOn,
+      posture.statementUrl,
+    );
+  }
+  if (posture.role === 'server-operator') return DESCRIBE_RESULT.serverOperator;
+  if (posture.role === 'portal-operator') return DESCRIBE_RESULT.portalOperator(portalOf(entry));
+  return DESCRIBE_RESULT.otherRole(posture.role);
+}
+
+function receiversLine(entry: CivicManifestEntry): string {
+  const hosting = entry.hostings.find((h) => h.kind === 'remote');
+  if (hosting === undefined || hosting.logging.length === 0) return DESCRIBE_RESULT.receiversNotStated;
+  return DESCRIBE_RESULT.receivers(hosting.logging.map((p) => receiverLine(entry, p)));
+}
+
+export function describeSource(catalog: Catalog, alias: string): DescribeOutcome {
+  const entry = catalog.byAlias.get(alias);
+  if (entry === undefined) return { text: DESCRIBE_RESULT.unknownAlias, found: false };
+  const tools = entryToolsInView(entry, catalog.loaded.router.aliasedView).map((t) => t.function.name);
+  const lines = [
+    DESCRIBE_RESULT.name(entry.displayName, entry.alias),
+    entry.publisher === undefined ? DESCRIBE_RESULT.publisherInDescription : DESCRIBE_RESULT.publisher(entry.publisher),
+    DESCRIBE_RESULT.covers(entry.description),
+    DESCRIBE_RESULT.freshness(entry.freshness),
+    placeLine(entry),
+    runsLine(catalog, entry),
+    receiversLine(entry),
+    DESCRIBE_RESULT.tools(tools),
+    catalog.provenanceLine,
+  ];
+  return { text: lines.join('\n'), found: true };
+}

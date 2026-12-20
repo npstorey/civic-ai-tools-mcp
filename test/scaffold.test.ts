@@ -1,4 +1,4 @@
-// The scaffold's standing checks: no network code, no typed count in src/, exact pins.
+// The scaffold's standing checks: no network code and only the MCP server SDK in src/, no typed count, exact pins.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -20,8 +20,9 @@ test('C3: src/ types no inventory count', () => {
   assert.deepEqual(offending(/\b(93|92|100)\b/), []);
 });
 
-test('C4: src/ holds no network code and no MCP SDK import', () => {
-  assert.deepEqual(offending(/node:(http|https|net)|fetch\(|@modelcontextprotocol/), []);
+test('C4: src/ holds no network code, and imports no MCP SDK package but the server package', () => {
+  assert.deepEqual(offending(/node:(http|https|net|tls|dgram)\b|from ['"](http|https|net|tls|dgram)['"]|fetch\(/), []);
+  assert.deepEqual(offending(/@modelcontextprotocol\/(?!server(['"/]))/), []);
 });
 
 test('C6: every dependency is pinned to an exact version', () => {
