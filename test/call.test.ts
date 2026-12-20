@@ -440,3 +440,49 @@ test('C4 through call_tool: a server\'s refusal reaches the model with its messa
   assert.ok(!log.includes(marker), 'no log line holds the message');
   assert.match(log, /tool name=call_tool outcome=client-failed/);
 });
+
+// G3 D5: a pack fixed to one dataset reads only that dataset. Of the types its get_data offers (catalog, metadata,
+// query, metrics), the Socrata server's catalog branch reads the whole portal and passes no dataset id on; the other
+// three read the dataset_id the pack fills or holds.
+test('D5: a dataset pack\'s catalog search is refused unsent, naming the base server\'s catalog search; a portal pack\'s is sent', async () => {
+  const h = await harness(LOADED);
+  try {
+    for (const type of ['catalog', 'Catalog', ' catalog ']) {
+      const result = await callTool(h.ctx, 'nyc_record__get_data', { type, query: 'restaurants' });
+      assert.equal(result.isError, true, type);
+      assert.match(textOf(result), /reads only the dataset dg92-zbpx/, type);
+      assert.match(textOf(result), /catalog search covers the whole portal/, type);
+      assert.match(textOf(result), /\bsocrata\b/, `${type}: names the base server`);
+      assert.match(textOf(result), /not sent/, type);
+    }
+    for (const args of [{ query: 'restaurants' }, { type: 'rows' }, { type: 7 }]) {
+      const result = await callTool(h.ctx, 'nyc_record__get_data', args);
+      assert.equal(result.isError, true, JSON.stringify(args));
+      assert.match(textOf(result), /not sent/, JSON.stringify(args));
+    }
+    assert.equal(h.stub.requests.length, 0, 'zero requests recorded');
+    const portalPack = await callTool(h.ctx, 'data_cityofnewyork_us__get_data', { type: 'catalog', query: 'restaurants' });
+    assert.notEqual(portalPack.isError, true, textOf(portalPack));
+    const calls = h.stub.requests.filter((r) => r.rpc === 'tools/call').map((r) => r.params);
+    assert.deepEqual(calls, [{ name: 'get_data', arguments: { type: 'catalog', query: 'restaurants', portal: NYC } }]);
+  } finally {
+    await h.done();
+  }
+});
+
+test('D5: a dataset pack\'s metadata, query and metrics calls are sent, each with the pack\'s dataset', async () => {
+  const h = await harness(LOADED);
+  try {
+    for (const type of ['metadata', 'query', 'metrics']) {
+      const result = await callTool(h.ctx, 'nyc_record__get_data', { type });
+      assert.notEqual(result.isError, true, `${type}: ${textOf(result)}`);
+    }
+    const calls = h.stub.requests.filter((r) => r.rpc === 'tools/call').map((r) => r.params);
+    assert.deepEqual(
+      calls,
+      ['metadata', 'query', 'metrics'].map((type) => ({ name: 'get_data', arguments: { type, portal: NYC, dataset_id: 'dg92-zbpx' } })),
+    );
+  } finally {
+    await h.done();
+  }
+});
