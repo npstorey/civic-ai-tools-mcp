@@ -1,0 +1,30 @@
+{
+  "name": "civic-ai-tools-mcp",
+  "version": "0.0.0",
+  "description": "One MCP server for the civic-ai-tools inventory of civic data sources.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist",
+    "inventory/civic-inventory.json",
+    "inventory/civic-inventory.json.sha256",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "docs/privacy.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.test.json",
+    "test": "node --test dist-test/*.test.js"
+  },
+  "dependencies": {
+    "@typedstandards/civic-typed-router": "0.13.1"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "typescript": "6.0.3"
+  }
+}
