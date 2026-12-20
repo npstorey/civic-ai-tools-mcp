@@ -1,22 +1,23 @@
 #!/usr/bin/env node
-// The stdio server: find_source and describe_source over the inventory this package carries, and the runtime that
-// load_source and call_tool stand on.
+// The stdio server: the four tools (find_source, describe_source, load_source, call_tool) over the inventory this
+// package carries. The tool list is fixed: loads and calls never change it.
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { McpServer, fromJsonSchema } from '@modelcontextprotocol/server';
+import { McpServer, fromJsonSchema, type CallToolResult } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { allowedLines, Approvals, EMPTY_ALLOW, resolveAllow, type AllowList, type ApprovalOptions } from './approval.js';
+import { callTool, RESULT_CUT_CHARS } from './call.js';
 import { createCatalog, type Catalog } from './catalog.js';
 import { endSessionOnExit, SocrataClient } from './client.js';
 import { describeSource } from './describe.js';
 import { FIND_TOP, findSources } from './find.js';
-import type { LoadContext } from './load.js';
+import { loadSource, type LoadContext } from './load.js';
 import { byteSize, logConnection, logStartup, logTool } from './log.js';
 import { loadRouterBuild, pinnedRouter, type RouterBuild } from './router.js';
 import { parseSettings, SettingsError, type Settings } from './settings.js';
 import { SourceState } from './state.js';
 import { HOSTED_STATEMENT } from './statement.js';
-import { DESCRIBE_TOOL, FIND_TOOL, SETTINGS } from './words.js';
+import { CALL_TOOL, DESCRIBE_TOOL, FIND_TOOL, LOAD_TOOL, SETTINGS } from './words.js';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 
@@ -93,6 +94,41 @@ export function createServer(runtime: Runtime, connection: number): McpServer {
       logTool('describe_source', { connection, argBytes: byteSize(args), found: out.found, resultBytes: byteSize(out.text) });
       return text(out.text);
     },
+  );
+
+  server.registerTool(
+    'load_source',
+    {
+      title: LOAD_TOOL.title,
+      description: LOAD_TOOL.description,
+      inputSchema: fromJsonSchema<{ alias: string }>({
+        type: 'object',
+        properties: { alias: { type: 'string', description: LOAD_TOOL.alias } },
+        required: ['alias'],
+        additionalProperties: false,
+      }),
+      annotations: REACHES_OUT,
+    },
+    (args, ctx) => loadSource(runtime, args.alias, { legacyCapabilities: () => server.server.getClientCapabilities() }, ctx),
+  );
+
+  server.registerTool(
+    'call_tool',
+    {
+      title: CALL_TOOL.title,
+      description: CALL_TOOL.description(RESULT_CUT_CHARS.toLocaleString('en-US')),
+      inputSchema: fromJsonSchema<{ name: string; arguments?: Record<string, unknown> }>({
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: CALL_TOOL.name },
+          arguments: { type: 'object', description: CALL_TOOL.arguments, additionalProperties: true },
+        },
+        required: ['name'],
+        additionalProperties: false,
+      }),
+      annotations: REACHES_OUT,
+    },
+    async (args) => (await callTool(runtime, args.name, args.arguments)) as CallToolResult,
   );
 
   return server;

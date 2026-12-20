@@ -47,6 +47,57 @@
         "idempotentHint": true,
         "openWorldHint": false
       }
+    },
+    {
+      "name": "load_source",
+      "title": "Load a civic data source (asks the person first)",
+      "description": "Load one source by the alias find_source returned, so that its tools can be called through call_tool. The person is asked first, in a form, unless this server's configuration allows the source (--allow); nothing is sent to the source before that. An approval lasts until the app is closed (in Claude Code, until it exits). The result carries the source's guidance, then its tools' full names and their schemas: read the guidance before calling.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "description": "An alias from a find_source result."
+          }
+        },
+        "required": [
+          "alias"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "call_tool",
+      "title": "Call a loaded source's tool",
+      "description": "Call one tool of a source that load_source loaded. \"name\" is the tool's full name as load_source listed it (<alias>__<tool>); \"arguments\" are that tool's arguments, as its schema in the load_source result states them. A call to a source that is not loaded, or outside the one portal a portal pack reads, is refused before anything is sent. A result over 50,000 characters is cut by rows, and the result says so.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The tool's full name, <alias>__<tool>, as load_source listed it."
+          },
+          "arguments": {
+            "type": "object",
+            "description": "The tool's arguments, as its schema in the load_source result states them.",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": true
+      }
     }
   ]
 }
