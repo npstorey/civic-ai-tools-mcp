@@ -20,6 +20,8 @@ export interface Recorded {
 export type CallReply =
   | { readonly kind: 'result'; readonly result: Record<string, unknown>; readonly delayMs?: number; readonly sse?: boolean }
   | { readonly kind: 'status'; readonly status: number; readonly headers?: Record<string, string>; readonly body?: string }
+  /** A JSON-RPC error answer to the call's id, on HTTP 200 unless `status` says otherwise: how a server refuses a call. */
+  | { readonly kind: 'error'; readonly code: number; readonly message: string; readonly status?: number }
   | { readonly kind: 'silent' };
 
 export interface StubOptions {
@@ -160,6 +162,11 @@ export async function startStub(options: StubOptions = {}): Promise<Stub> {
         case 'tools/call': {
           const reply = call(params ?? {});
           if (reply.kind === 'silent') return;
+          if (reply.kind === 'error') {
+            res.writeHead(reply.status ?? 200, { 'content-type': 'application/json', 'mcp-session-id': SESSION_ID });
+            res.end(JSON.stringify({ jsonrpc: '2.0', id, error: { code: reply.code, message: reply.message } }));
+            return;
+          }
           if (reply.kind === 'status') {
             res.writeHead(reply.status, { 'content-type': 'application/json', ...(reply.headers ?? {}) });
             res.end(reply.body ?? JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32000, message: 'stub status' } }));

@@ -416,3 +416,27 @@ test('F1: the id fill is logged as a fill, with no value', async () => {
   assert.match(log, /tool name=call_tool outcome=sent .*filled=1/);
   assert.ok(!log.includes('43nn-pn8j'));
 });
+
+test('C4 through call_tool: a server\'s refusal reaches the model with its message, and no log line holds the message', async () => {
+  const marker = 'MARKER_REFUSAL_5c2a';
+  const h = await harness(LOADED, { call: () => ({ kind: 'error', code: -32602, message: `Invalid params: ${marker}` }) });
+  const lines: string[] = [];
+  const write = process.stderr.write.bind(process.stderr);
+  process.stderr.write = ((chunk: string | Uint8Array) => {
+    lines.push(String(chunk));
+    return true;
+  }) as typeof process.stderr.write;
+  let result: CallResult;
+  try {
+    result = await callTool(h.ctx, 'data_cityofnewyork_us__get_data', { type: 'query', dataset_id: '43nn-pn8j' });
+    await h.client.close();
+  } finally {
+    process.stderr.write = write;
+    await h.done();
+  }
+  assert.equal(result.isError, true);
+  assert.ok(textOf(result).startsWith(`The Socrata server refused the call: Invalid params: ${marker}`), textOf(result));
+  const log = lines.join('');
+  assert.ok(!log.includes(marker), 'no log line holds the message');
+  assert.match(log, /tool name=call_tool outcome=client-failed/);
+});

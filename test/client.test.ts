@@ -249,3 +249,59 @@ test('C4 (e): a server that never answers the handshake yields the time-limit se
     await new Promise<void>((r) => server.close(() => r()));
   }
 });
+
+/** A refusal's message as the server sends it: a reason the model can act on. */
+const REFUSAL = "Invalid params: no column named 'grade_date' in dataset 43nn-pn8j.";
+
+test('C4 (f): a JSON-RPC error on HTTP 200 is the server\'s refusal, with its message, and the call is not sent again', async () => {
+  const stub = await startStub({ call: () => ({ kind: 'error', code: -32602, message: REFUSAL }) });
+  try {
+    const client = clientFor(stub);
+    const err = await failureOf(client.callTool('get_data', { type: 'query' }));
+    await client.close();
+    assert.equal(String(err.failure), 'refused');
+    assert.ok(err.sentence.startsWith(`The Socrata server refused the call: ${REFUSAL}`), err.sentence);
+    assert.match(err.sentence, /not sent again\.$/);
+    assert.doesNotMatch(err.sentence, /could not be reached/);
+    assert.equal(stub.count('tools/call'), 1, 'one tools/call, not sent again');
+  } finally {
+    await stub.close();
+  }
+});
+
+test('C4 (f): a refusal\'s message is cut to a fixed length and has no control characters', async () => {
+  const long = `bad\u0007 value\u001b[31m in\r\nwhere\u0000 ${'x'.repeat(5000)}\u009b`;
+  const stub = await startStub({ call: () => ({ kind: 'error', code: -32602, message: long }) });
+  try {
+    const client = clientFor(stub);
+    const err = await failureOf(client.callTool('get_data', { type: 'query' }));
+    await client.close();
+    assert.equal(String(err.failure), 'refused');
+    assert.ok(err.sentence.startsWith('The Socrata server refused the call: bad value[31m in where '), err.sentence.slice(0, 120));
+    assert.doesNotMatch(err.sentence, /[\u0000-\u001f\u007f-\u009f]/, 'no control character');
+    assert.ok(err.sentence.length < 1000, `cut: ${err.sentence.length} characters`);
+    assert.match(err.sentence, /not sent again\.$/);
+  } finally {
+    await stub.close();
+  }
+});
+
+test('C4 (f): HTTP 4xx and 5xx keep their own sentence, with or without a JSON-RPC error body', async () => {
+  for (const reply of [
+    { kind: 'status', status: 400 },
+    { kind: 'status', status: 500 },
+    { kind: 'error', code: -32602, message: REFUSAL, status: 400 },
+    { kind: 'error', code: -32603, message: REFUSAL, status: 503 },
+  ] as const) {
+    const stub = await startStub({ call: () => reply });
+    try {
+      const client = clientFor(stub);
+      const err = await failureOf(client.callTool('get_data', { type: 'query' }));
+      await client.close();
+      assert.equal(err.failure, 'http', JSON.stringify(reply));
+      assert.equal(err.sentence, CLIENT.http(reply.status));
+    } finally {
+      await stub.close();
+    }
+  }
+});
