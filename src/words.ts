@@ -204,7 +204,6 @@ export const CALL_TOOL = {
 /** The approval form, as the person reads it. */
 export const APPROVAL_FORM = {
   asks: (name: string, alias: string): string => `The AI asks to use ${name} (alias ${alias}). Nothing has been sent to it yet.`,
-  publisher: (publisher: string): string => `Publisher: ${publisher}.`,
   whatItIs: (description: string): string => `What it is: ${description}`,
   runsServer: (host: string): string => `If you accept, the AI's queries go to the Socrata MCP server at ${host}, which sends each one on to the portal it names.`,
   runsPack: (host: string, portal: string): string =>

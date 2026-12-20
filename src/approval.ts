@@ -177,6 +177,21 @@ export function declaresForm(capabilities: unknown): boolean {
   return keys.length === 0 || keys.includes('form');
 }
 
+/**
+ * A text's first sentence: up to the first `.`, `!` or `?` that is followed by white space or the end. A dot inside a
+ * domain or a number (`data.cityofnewyork.us`, `2.5`) is followed by a letter or digit, so it ends nothing; nor does
+ * the dot of a one-letter abbreviation (`U.S. `, `e.g. `). A text with no sentence end is returned whole.
+ */
+export function firstSentence(text: string): string {
+  const trimmed = text.trim();
+  const end = /[.!?](?=\s|$)/g;
+  for (let m = end.exec(trimmed); m !== null; m = end.exec(trimmed)) {
+    if (m[0] === '.' && /(?:^|[\s.(])[A-Za-z]$/.test(trimmed.slice(0, m.index))) continue;
+    return trimmed.slice(0, m.index + 1);
+  }
+  return trimmed;
+}
+
 /** The form's words, from the entry and, for the hosted server, its operator's statement. */
 export function approvalForm(catalog: Catalog, entry: CivicManifestEntry, approvals: Approvals): ElicitRequestFormParams {
   const host = catalog.server.host;
@@ -196,8 +211,7 @@ export function approvalForm(catalog: Catalog, entry: CivicManifestEntry, approv
         );
   const lines = [
     APPROVAL_FORM.asks(entry.displayName, entry.alias),
-    APPROVAL_FORM.whatItIs(entry.description),
-    ...(entry.publisher === undefined ? [] : [APPROVAL_FORM.publisher(entry.publisher)]),
+    APPROVAL_FORM.whatItIs(firstSentence(entry.description)),
     portal === undefined ? APPROVAL_FORM.runsServer(host) : APPROVAL_FORM.runsPack(host, portal),
     receivers,
     APPROVAL_FORM.choices(approvals.boundSeconds),

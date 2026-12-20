@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { EMPTY_ALLOW, type AllowList } from '../dist/approval.js';
+import { EMPTY_ALLOW, firstSentence, type AllowList } from '../dist/approval.js';
 import { createCatalog, type Catalog } from '../dist/catalog.js';
 import { SocrataClient } from '../dist/client.js';
 import { createRuntime, type Runtime, type RuntimeOptions } from '../dist/server.js';
@@ -487,6 +487,23 @@ for (const [alias, first] of FIRST_SENTENCES) {
     }
   });
 }
+
+test('firstSentence (D1): ends at a sentence end, not at a dot in a domain, a number or a one-letter abbreviation', () => {
+  const cases: ReadonlyArray<readonly [string, string]> = [
+    ['Reads data.cityofnewyork.us. Covers one portal.', 'Reads data.cityofnewyork.us.'],
+    ['Fixed to data.cityofnewyork.us (the portal): one portal. Place: New York.', 'Fixed to data.cityofnewyork.us (the portal): one portal.'],
+    ['Rates rose 2.5 points in the U.S. last year. Then fell.', 'Rates rose 2.5 points in the U.S. last year.'],
+    ['Records, e.g. permits and inspections. More.', 'Records, e.g. permits and inspections.'],
+    ['Is it open? Yes.', 'Is it open?'],
+    ['No sentence end here', 'No sentence end here'],
+    ['  One sentence.  ', 'One sentence.'],
+  ];
+  for (const [text, first] of cases) assert.equal(firstSentence(text), first, text);
+  for (const [alias, first] of FIRST_SENTENCES) {
+    const s = createCatalog({}).byAlias.get(alias);
+    assert.equal(firstSentence(s?.description ?? ''), first, alias);
+  }
+});
 
 test('load_source: an alias no callable entry has is refused, zero requests, no form', async () => {
   const s = await setup();
