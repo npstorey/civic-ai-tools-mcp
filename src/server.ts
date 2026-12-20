@@ -5,10 +5,12 @@ import { fileURLToPath } from 'node:url';
 import { McpServer, fromJsonSchema } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { createCatalog, type Catalog } from './catalog.js';
+import { endSessionOnExit, SocrataClient } from './client.js';
 import { describeSource } from './describe.js';
 import { FIND_TOP, findSources } from './find.js';
 import { byteSize, logConnection, logStartup, logTool } from './log.js';
-import { parseSettings, SettingsError } from './settings.js';
+import { loadRouterBuild, pinnedRouter, type RouterBuild } from './router.js';
+import { parseSettings, SettingsError, type Settings } from './settings.js';
 import { DESCRIBE_TOOL, FIND_TOOL, SETTINGS } from './words.js';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
@@ -63,11 +65,27 @@ export function createServer(catalog: Catalog, connection: number): McpServer {
   return server;
 }
 
-/** The stdio entry: read the settings, load the inventory, write the startup line, serve. */
-export function main(argv: readonly string[]): void {
+/** The stdio entry: read the settings, load the router build and the inventory, write the startup line, serve. */
+export async function main(argv: readonly string[]): Promise<void> {
+  let settings: Settings;
+  let build: RouterBuild;
   let catalog: Catalog;
   try {
-    catalog = createCatalog(parseSettings(argv));
+    settings = parseSettings(argv);
+  } catch (err) {
+    process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+    process.exitCode = 2;
+    return;
+  }
+  try {
+    build = settings.routerPath === undefined ? pinnedRouter() : await loadRouterBuild(settings.routerPath);
+  } catch (err) {
+    process.stderr.write(`${SETTINGS.routerFailed(err instanceof Error ? err.message : String(err))}\n`);
+    process.exitCode = 2;
+    return;
+  }
+  try {
+    catalog = createCatalog(settings, build);
   } catch (err) {
     const message = err instanceof SettingsError ? err.message : SETTINGS.inventoryFailed(err instanceof Error ? err.message : String(err));
     process.stderr.write(`${message}\n`);
@@ -75,6 +93,10 @@ export function main(argv: readonly string[]): void {
     return;
   }
   logStartup(catalog.provenanceLine);
+  // The process's one client to the Socrata server: it opens its connection at the first call that needs it, never
+  // here, and ends its session when the process ends.
+  const client = new SocrataClient({ endpoint: catalog.server, name: catalog.info.name, version: catalog.info.version });
+  endSessionOnExit(client);
   let connections = 0;
   serveStdio(() => createServer(catalog, (connections += 1)));
 }
@@ -89,4 +111,4 @@ function isEntryPoint(): boolean {
   }
 }
 
-if (isEntryPoint()) main(process.argv.slice(2));
+if (isEntryPoint()) void main(process.argv.slice(2));

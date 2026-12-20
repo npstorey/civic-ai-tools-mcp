@@ -1,10 +1,10 @@
 // What the tools stand on for the life of the process: the loaded inventory, the callable entries by alias,
-// the derived counts, and the run's provenance line.
+// the derived counts, the router build, the Socrata server's address, and the run's provenance line.
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { readMcpEnv, type CivicManifestEntry, type McpRegistryEnv } from '@typedstandards/civic-typed-router';
+import type { CivicManifestEntry, McpRegistryEnv } from '@typedstandards/civic-typed-router';
 import { INVENTORY_PATH, loadInventory, type LoadedInventory } from './inventory.js';
-import type { Settings } from './settings.js';
+import { pinnedRouter, type RouterBuild, type RouterModule } from './router.js';
+import { DEFAULT_SERVER, type Settings } from './settings.js';
 import { provenanceLine, type InventoryCounts, type ProvenanceFacts } from './words.js';
 
 const ROUTER_PACKAGE = '@typedstandards/civic-typed-router';
@@ -37,23 +37,21 @@ export function readPackageInfo(): PackageInfo {
   };
 }
 
-/** The version of the router build this process runs. */
-export function readRouterVersion(): string {
-  const pkg: unknown = createRequire(import.meta.url)(`${ROUTER_PACKAGE}/package.json`);
-  if (!isRecord(pkg)) throw new Error(`${ROUTER_PACKAGE}/package.json: not an object`);
-  return stringField(pkg, 'version', `${ROUTER_PACKAGE}/package.json`);
-}
 
 export interface Catalog {
   readonly info: PackageInfo;
   readonly loaded: LoadedInventory;
+  /** The router build's module: the pinned package, or the build set with --router. */
+  readonly router: RouterModule;
+  /** The Socrata server's address: `DEFAULT_SERVER`, or the one set with --server. */
+  readonly server: URL;
   /** The callable entries by alias. */
   readonly byAlias: ReadonlyMap<string, CivicManifestEntry>;
   /** Every manifest entry by source id, for a pack's base. */
   readonly bySourceId: ReadonlyMap<string, CivicManifestEntry>;
   /** The search space: the callable entries' source ids. */
   readonly callableIds: readonly string[];
-  /** The router's configuration reading. The server address is a later phase's setting; none is read here. */
+  /** The router's configuration reading, of an empty environment: the server's address is `server`, not read here. */
   readonly configured: McpRegistryEnv;
   readonly counts: InventoryCounts;
   readonly provenance: ProvenanceFacts;
@@ -61,27 +59,33 @@ export interface Catalog {
   readonly provenanceLine: string;
 }
 
-/** Loads the inventory the settings name (the carried one by default) and builds the catalog. */
-export function createCatalog(settings: Settings): Catalog {
+/** Loads the inventory the settings name (the carried one by default) with the router build given (the pinned one
+ *  by default), and builds the catalog. */
+export function createCatalog(settings: Settings, build: RouterBuild = pinnedRouter()): Catalog {
   const info = readPackageInfo();
-  const loaded = loadInventory(settings.inventoryPath ?? INVENTORY_PATH);
-  const routerVersion = readRouterVersion();
+  const loaded = loadInventory(settings.inventoryPath ?? INVENTORY_PATH, build.module);
+  const server = new URL(settings.server ?? DEFAULT_SERVER);
   const provenance: ProvenanceFacts = {
     inventoryId: loaded.inventory.id,
     inventoryVersion: loaded.inventory.version,
     inventoryHash: loaded.hash,
     inventoryIsDefault: settings.inventoryPath === undefined,
-    routerVersion,
-    routerIsDefault: routerVersion === info.routerPin,
+    routerVersion: build.version,
+    routerFromSetting: build.path !== undefined,
+    routerIsDefault: build.path === undefined && build.version === info.routerPin,
+    serverAddress: server.href,
+    serverIsDefault: server.href === new URL(DEFAULT_SERVER).href,
   };
   const packs = loaded.callable.filter((e) => e.base !== undefined).length;
   return {
     info,
     loaded,
+    router: build.module,
+    server,
     byAlias: new Map(loaded.callable.map((e) => [e.alias, e])),
     bySourceId: new Map(loaded.manifest.map((e) => [e.sourceId, e])),
     callableIds: loaded.callable.map((e) => e.sourceId),
-    configured: readMcpEnv({}),
+    configured: build.module.readMcpEnv({}),
     counts: { callable: loaded.callableCount, packs, notReached: loaded.manifest.length - loaded.callableCount },
     provenance,
     provenanceLine: provenanceLine(provenance),

@@ -1,0 +1,454 @@
+// The client to the Socrata server: the v2 SDK's client over Streamable HTTP, speaking the 2025-era handshake.
+// The one module of this package that makes a request.
+//
+// What it does, as requirements:
+// - It names itself: the handshake's client information and every request's User-Agent carry this package's name
+//   and version.
+// - One connection per process, opened at the first call that needs it, never at startup.
+// - It opens only the streams it uses: each request's own response, and no standalone notification stream (the
+//   SDK's GET after the handshake is answered here, locally, as a server without that stream would answer it).
+// - At most `MAX_IN_FLIGHT` requests are in flight at once; more wait their turn. A request is in flight from its
+//   send until its response body has been read to the end.
+// - Each request has a time limit, `CALL_TIME_LIMIT_MS`, counted from its send, longer than the server's own
+//   budget for a call. On expiry the request is stopped and the call fails with a sentence from words.ts.
+// - No request is sent again: no retry, no stream reconnection. An HTTP 429 becomes a sentence for the model.
+// - It ends its session at the server (an HTTP DELETE with the session's id) on `close()`, and when the process's
+//   stdin closes or the process receives SIGINT or SIGTERM (`endSessionOnExit`).
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import type { ObservedBase } from '@typedstandards/civic-typed-router';
+import { logUpstream, type HttpMethod, type RpcName } from './log.js';
+import { CLIENT } from './words.js';
+
+/** Requests in flight at once from this process, at most. */
+export const MAX_IN_FLIGHT = 4;
+/** A request's time limit: longer than the server's own per-call budget. */
+export const CALL_TIME_LIMIT_MS = 45_000;
+/** The time limit of the session's end at exit. */
+export const CLOSE_TIME_LIMIT_MS = 5_000;
+
+/** One request as sent: its HTTP method, its JSON-RPC method, the status it got (0 when none), and its time to the
+ *  end of its response body. */
+export interface RequestRecord {
+  readonly n: number;
+  readonly method: HttpMethod;
+  readonly rpc: RpcName;
+  readonly status: number;
+  readonly ms: number;
+}
+
+export interface SocrataClientOptions {
+  /** The server's full address (`Catalog.server`). */
+  readonly endpoint: URL;
+  /** This package's name and version (`Catalog.info`). */
+  readonly name: string;
+  readonly version: string;
+  readonly maxInFlight?: number;
+  readonly timeLimitMs?: number;
+  readonly closeTimeLimitMs?: number;
+  /** The most requests this client sends in its life; past it, a request is refused unsent. Unbounded by default. */
+  readonly maxRequests?: number;
+  /** Called once per request sent, when it ends. */
+  readonly onRequest?: (record: RequestRecord) => void;
+}
+
+/** Why a call has no result. */
+export type ClientFailure = 'time-limit' | 'busy' | 'budget' | 'closed' | 'http' | 'unreachable';
+
+/** A call that has no result: its kind and the sentence for the model. */
+export class ClientError extends Error {
+  override readonly name = 'ClientError';
+  constructor(
+    readonly failure: ClientFailure,
+    readonly sentence: string,
+  ) {
+    super(sentence);
+  }
+}
+
+/** A tool call's result as the server sent it. */
+export interface ToolResult {
+  readonly content: readonly unknown[];
+  readonly isError?: boolean;
+  readonly structuredContent?: unknown;
+}
+
+/** What the server reported at first contact. */
+export interface FirstContact {
+  readonly observed: ObservedBase;
+  readonly protocolVersion: string | undefined;
+}
+
+/** The call a request belongs to: its abort controller, which a request's time limit or 429 ends. */
+interface CallScope {
+  readonly controller: AbortController;
+}
+
+/** A request's own end: the reason it was stopped. */
+class TimeLimitReached extends Error {
+  override readonly name = 'TimeLimitReached';
+}
+class ServerBusy extends Error {
+  override readonly name = 'ServerBusy';
+  constructor(readonly retryAfterSeconds: number | undefined) {
+    super('HTTP 429');
+  }
+}
+class BudgetReached extends Error {
+  override readonly name = 'BudgetReached';
+}
+class Closing extends Error {
+  override readonly name = 'Closing';
+}
+
+/** A first-come queue of `size` slots. A waiter whose signal aborts leaves the queue. */
+class Slots {
+  private free: number;
+  private readonly waiting: Array<() => void> = [];
+  constructor(size: number) {
+    this.free = size;
+  }
+  async acquire(signal: AbortSignal | undefined): Promise<() => void> {
+    if (signal?.aborted === true) throw signal.reason;
+    if (this.free > 0) {
+      this.free -= 1;
+    } else {
+      await new Promise<void>((resolve, reject) => {
+        const turn = (): void => {
+          signal?.removeEventListener('abort', leave);
+          resolve();
+        };
+        const leave = (): void => {
+          const i = this.waiting.indexOf(turn);
+          if (i >= 0) this.waiting.splice(i, 1);
+          reject(signal?.reason);
+        };
+        this.waiting.push(turn);
+        signal?.addEventListener('abort', leave, { once: true });
+      });
+    }
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const next = this.waiting.shift();
+      if (next === undefined) this.free += 1;
+      else next();
+    };
+  }
+}
+
+const RPC_NAMES: ReadonlySet<string> = new Set<RpcName>([
+  'initialize',
+  'notifications/initialized',
+  'notifications/cancelled',
+  'tools/list',
+  'tools/call',
+  'prompts/get',
+  'ping',
+]);
+
+/** The JSON-RPC method of a request body this client wrote; `other` for anything else, `none` for no body. */
+function rpcOf(body: unknown): RpcName {
+  if (typeof body !== 'string') return 'none';
+  try {
+    const message: unknown = JSON.parse(body);
+    const method = typeof message === 'object' && message !== null && 'method' in message ? message.method : undefined;
+    if (typeof method === 'string' && RPC_NAMES.has(method)) return method as RpcName;
+    return method === undefined ? 'response' : 'other';
+  } catch {
+    return 'other';
+  }
+}
+
+const httpMethodOf = (method: string | undefined): HttpMethod => {
+  const m = (method ?? 'GET').toUpperCase();
+  return m === 'POST' || m === 'DELETE' || m === 'GET' ? m : 'OTHER';
+};
+
+/** `Retry-After` as seconds from now: a number of seconds, or an HTTP date. Undefined when absent or unreadable. */
+export function retryAfterSeconds(value: string | null, now: number = Date.now()): number | undefined {
+  if (value === null || value.trim() === '') return undefined;
+  const text = value.trim();
+  if (/^\d+$/.test(text)) return Number(text);
+  const at = Date.parse(text);
+  if (Number.isNaN(at)) return undefined;
+  return Math.max(0, Math.ceil((at - now) / 1000));
+}
+
+/** Statuses whose response has no body. */
+const NULL_BODY = new Set([101, 204, 205, 304]);
+
+interface Connection {
+  readonly client: Client;
+  readonly transport: StreamableHTTPClientTransport;
+  readonly contact: FirstContact;
+}
+
+export class SocrataClient {
+  readonly endpoint: URL;
+  private readonly userAgent: string;
+  private readonly info: { readonly name: string; readonly version: string };
+  private readonly slots: Slots;
+  private readonly timeLimitMs: number;
+  private readonly closeTimeLimitMs: number;
+  private readonly maxRequests: number;
+  private readonly onRequest: ((record: RequestRecord) => void) | undefined;
+  private readonly scope = new AsyncLocalStorage<CallScope>();
+  private readonly active = new Set<AbortController>();
+  private connecting: Promise<Connection> | undefined;
+  private closing: Promise<void> | undefined;
+  private sent = 0;
+
+  constructor(options: SocrataClientOptions) {
+    this.endpoint = new URL(options.endpoint.href);
+    this.info = { name: options.name, version: options.version };
+    this.userAgent = `${options.name}/${options.version}`;
+    this.slots = new Slots(options.maxInFlight ?? MAX_IN_FLIGHT);
+    this.timeLimitMs = options.timeLimitMs ?? CALL_TIME_LIMIT_MS;
+    this.closeTimeLimitMs = options.closeTimeLimitMs ?? CLOSE_TIME_LIMIT_MS;
+    this.maxRequests = options.maxRequests ?? Number.POSITIVE_INFINITY;
+    this.onRequest = options.onRequest;
+  }
+
+  /** Requests sent so far. */
+  get requestCount(): number {
+    return this.sent;
+  }
+
+  /** The fetch the SDK's transport uses: every request this process sends passes here. */
+  private readonly send = async (input: string | URL, init?: RequestInit): Promise<Response> => {
+    const method = httpMethodOf(init?.method);
+    // The standalone notification stream is not opened: answered here as a server without it answers.
+    if (method === 'GET') return new Response(null, { status: 405, statusText: 'Method Not Allowed' });
+    const call = this.scope.getStore();
+    const signals = [call?.controller.signal, init?.signal ?? undefined].filter((s): s is AbortSignal => s !== undefined);
+    // A request of a call that has ended is not sent (such as the SDK's notice that the call was cancelled).
+    for (const s of signals) if (s.aborted) throw s.reason;
+    const release = await this.slots.acquire(signals.length === 0 ? undefined : AbortSignal.any(signals));
+    if (this.sent >= this.maxRequests) {
+      release();
+      throw new BudgetReached();
+    }
+    this.sent += 1;
+    const n = this.sent;
+    const rpc = rpcOf(init?.body);
+    const started = performance.now();
+    const own = new AbortController();
+    const timer = setTimeout(() => {
+      const reason = new TimeLimitReached();
+      call?.controller.abort(reason);
+      own.abort(reason);
+    }, this.timeLimitMs);
+    let status = 0;
+    let ended = false;
+    const end = (): void => {
+      if (ended) return;
+      ended = true;
+      clearTimeout(timer);
+      release();
+      const record: RequestRecord = { n, method, rpc, status, ms: Math.round(performance.now() - started) };
+      logUpstream(record.method, record.rpc, { n: record.n, status: record.status, ms: record.ms });
+      this.onRequest?.(record);
+    };
+    let response: Response;
+    try {
+      response = await fetch(input, { ...init, signal: AbortSignal.any([own.signal, ...signals]) });
+    } catch (err) {
+      end();
+      throw own.signal.aborted ? own.signal.reason : err;
+    }
+    status = response.status;
+    if (status === 429) {
+      const busy = new ServerBusy(retryAfterSeconds(response.headers.get('retry-after')));
+      await response.body?.cancel().catch(() => undefined);
+      end();
+      call?.controller.abort(busy);
+      throw busy;
+    }
+    if (response.body === null || NULL_BODY.has(status)) {
+      end();
+      return response;
+    }
+    const reader = response.body.getReader();
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        try {
+          const chunk = await reader.read();
+          if (chunk.done) {
+            end();
+            controller.close();
+          } else {
+            controller.enqueue(chunk.value);
+          }
+        } catch (err) {
+          end();
+          controller.error(own.signal.aborted ? own.signal.reason : err);
+        }
+      },
+      cancel(reason) {
+        end();
+        return reader.cancel(reason);
+      },
+    });
+    return new Response(body, { status, statusText: response.statusText, headers: response.headers });
+  };
+
+  /** Runs `fn` as one call: its requests carry `controller`, which their time limit or a 429 ends. */
+  private within<T>(controller: AbortController, fn: () => Promise<T>): Promise<T> {
+    this.active.add(controller);
+    return this.scope.run({ controller }, fn).finally(() => this.active.delete(controller));
+  }
+
+  /** The SDK's own timeout, a backstop behind each request's limit. */
+  private get backstop(): number {
+    return this.timeLimitMs * 2;
+  }
+
+  private async open(): Promise<Connection> {
+    const client = new Client(this.info, { capabilities: {}, versionNegotiation: { mode: 'legacy' }, logger: {} });
+    client.onerror = () => undefined;
+    const transport = new StreamableHTTPClientTransport(this.endpoint, {
+      fetch: this.send,
+      requestInit: { headers: { 'User-Agent': this.userAgent } },
+      reconnectionOptions: { maxRetries: 0, initialReconnectionDelay: 0, maxReconnectionDelay: 0, reconnectionDelayGrowFactor: 1 },
+    });
+    // The handshake's requests carry this controller: their time limit or a 429 ends it, with the reason.
+    const controller = new AbortController();
+    try {
+      await this.within(controller, () => client.connect(transport, { signal: controller.signal, timeout: this.backstop }));
+      const tools: unknown[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await this.within(controller, () =>
+          client.listTools(cursor === undefined ? undefined : { cursor }, { signal: controller.signal, timeout: this.backstop }),
+        );
+        tools.push(...page.tools);
+        cursor = page.nextCursor;
+      } while (cursor !== undefined);
+      const server = client.getServerVersion();
+      const observed: ObservedBase = {
+        ...(server?.name === undefined ? {} : { serverName: server.name }),
+        ...(server?.version === undefined ? {} : { serverVersion: server.version }),
+        tools: tools as ObservedBase['tools'],
+      };
+      return { client, transport, contact: { observed, protocolVersion: client.getNegotiatedProtocolVersion() } };
+    } catch (err) {
+      await this.end(client, transport);
+      throw controller.signal.aborted ? controller.signal.reason : err;
+    }
+  }
+
+  private connection(): Promise<Connection> {
+    if (this.closing !== undefined) return Promise.reject(new ClientError('closed', CLIENT.closed));
+    if (this.connecting === undefined) {
+      const opening = this.scope.exit(() => this.open());
+      this.connecting = opening;
+      opening.catch(() => {
+        if (this.connecting === opening) this.connecting = undefined;
+      });
+    }
+    return this.connecting;
+  }
+
+  /** The failure a call's error stands for, as a sentence. */
+  private failure(err: unknown, controller: AbortController): ClientError {
+    const reason: unknown = controller.signal.aborted ? controller.signal.reason : err;
+    for (const r of [reason, err]) {
+      if (r instanceof ClientError) return r;
+      if (r instanceof TimeLimitReached) return new ClientError('time-limit', CLIENT.timeLimit(Math.ceil(this.timeLimitMs / 1000)));
+      if (r instanceof ServerBusy) return new ClientError('busy', CLIENT.busy(r.retryAfterSeconds));
+      if (r instanceof BudgetReached) return new ClientError('budget', CLIENT.budget(this.maxRequests));
+      if (r instanceof Closing) return new ClientError('closed', CLIENT.closed);
+    }
+    const status = httpStatusOf(err);
+    if (status !== undefined) return new ClientError('http', CLIENT.http(status));
+    return new ClientError('unreachable', CLIENT.unreachable);
+  }
+
+  /** First contact: the handshake and the server's tool list, once per process. Opens the connection. */
+  async firstContact(): Promise<FirstContact> {
+    const controller = new AbortController();
+    try {
+      return (await this.connection()).contact;
+    } catch (err) {
+      throw this.failure(err, controller);
+    }
+  }
+
+  /** One `tools/call`. Throws `ClientError` when the call has no result. */
+  async callTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
+    const controller = new AbortController();
+    try {
+      const { client } = await this.connection();
+      const result = await this.within(controller, () =>
+        client.callTool({ name, arguments: args }, { signal: controller.signal, timeout: this.backstop }),
+      );
+      return result as ToolResult;
+    } catch (err) {
+      throw this.failure(err, controller);
+    }
+  }
+
+  /** Ends the session at the server, then the local connection. Calls in flight are stopped first. Idempotent. */
+  close(): Promise<void> {
+    if (this.closing === undefined) {
+      for (const controller of this.active) controller.abort(new Closing());
+      const connecting = this.connecting;
+      this.closing = (async () => {
+        if (connecting === undefined) return;
+        const connection = await connecting.catch(() => undefined);
+        if (connection !== undefined) await this.end(connection.client, connection.transport);
+      })();
+    }
+    return this.closing;
+  }
+
+  private async end(client: Client, transport: StreamableHTTPClientTransport): Promise<void> {
+    if (transport.sessionId !== undefined) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(new TimeLimitReached()), this.closeTimeLimitMs);
+      try {
+        await this.scope.run({ controller }, () => transport.terminateSession());
+      } catch {
+        // The session's end is sent once; a failure to end it is not sent again.
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    await client.close().catch(() => undefined);
+  }
+}
+
+/** The HTTP status an SDK error carries, if any. */
+function httpStatusOf(err: unknown): number | undefined {
+  if (typeof err !== 'object' || err === null) return undefined;
+  const data = 'data' in err ? err.data : undefined;
+  if (typeof data === 'object' && data !== null && 'status' in data && typeof data.status === 'number') return data.status;
+  return undefined;
+}
+
+/**
+ * Ends the client's session when the process ends: when stdin closes (the host closed the connection), and on
+ * SIGINT or SIGTERM. After the session's end, a signal is raised again with its default action, so the process
+ * exits as the signal asks.
+ */
+export function endSessionOnExit(client: Pick<SocrataClient, 'close'>, stdin: NodeJS.ReadableStream = process.stdin): void {
+  let ending = false;
+  const end = (then: () => void): void => {
+    if (ending) return;
+    ending = true;
+    void client.close().finally(then);
+  };
+  stdin.once('end', () => end(() => undefined));
+  stdin.once('close', () => end(() => undefined));
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    const onSignal = (): void => {
+      end(() => {
+        process.removeListener(signal, onSignal);
+        process.kill(process.pid, signal);
+      });
+    };
+    process.once(signal, onSignal);
+  }
+}

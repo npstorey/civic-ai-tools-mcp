@@ -4,6 +4,22 @@
 /** The tools a log line may name. */
 export type ToolName = 'find_source' | 'describe_source';
 
+/** The HTTP methods a request to the Socrata server may use. */
+export type HttpMethod = 'POST' | 'DELETE' | 'GET' | 'OTHER';
+
+/** The JSON-RPC methods a request to the Socrata server may carry, from a fixed set: never a value. */
+export type RpcName =
+  | 'initialize'
+  | 'notifications/initialized'
+  | 'notifications/cancelled'
+  | 'tools/list'
+  | 'tools/call'
+  | 'prompts/get'
+  | 'ping'
+  | 'response'
+  | 'other'
+  | 'none';
+
 /** A size or a count, or a yes/no fact. No string field: a string could carry a value. */
 export type LogFields = Readonly<Record<string, number | boolean>>;
 
@@ -34,7 +50,20 @@ export function logTool(tool: ToolName, f: LogFields): void {
   write(`tool name=${tool}${fields(f)}`);
 }
 
+/** One request to the Socrata server, when it ends: its methods, its count, status and time. */
+export function logUpstream(method: HttpMethod, rpc: RpcName, f: LogFields): void {
+  write(`upstream method=${method} rpc=${rpc}${fields(f)}`);
+}
+
 /** The byte length of a value's JSON, or of a string itself. */
 export function byteSize(value: unknown): number {
   return Buffer.byteLength(typeof value === 'string' ? value : (JSON.stringify(value) ?? ''), 'utf8');
+}
+
+/** How a call_tool call ended, from a fixed set. */
+export type CallOutcomeName = 'sent' | 'not-a-name' | 'unknown-name' | 'not-loaded' | 'pack-refused' | 'pins-differ' | 'client-failed';
+
+/** One call_tool call: its outcome, and sizes, counts and time. */
+export function logCall(outcome: CallOutcomeName, f: LogFields): void {
+  write(`tool name=call_tool outcome=${outcome}${fields(f)}`);
 }

@@ -60,10 +60,10 @@ export const DESCRIBE_RESULT = {
       ? `Place: ${names.join(', ')} (country ${country}, level ${level}).`
       : `Place: no place named (country ${country}, level ${level}).`,
   placeNotStated: 'Place: not stated in the inventory.',
-  runsServer:
-    'Where it runs: a remote Socrata MCP server, at the address this package is set to reach. It sends each query on to the Socrata portal the query names.',
-  runsPack: (baseName: string, baseAlias: string, portal: string, dataset: string | undefined): string =>
-    `Where it runs: through ${baseName} (alias ${baseAlias}), a remote server at the address this package is set to reach, which sends each query on to the portal ${portal}` +
+  runsServer: (host: string): string =>
+    `Where it runs: a remote Socrata MCP server at ${host}, the address this package is set to reach. It sends each query on to the Socrata portal the query names.`,
+  runsPack: (baseName: string, baseAlias: string, host: string, portal: string, dataset: string | undefined): string =>
+    `Where it runs: through ${baseName} (alias ${baseAlias}), a remote server at ${host}, the address this package is set to reach, which sends each query on to the portal ${portal}` +
     (dataset === undefined ? '.' : `, reading its one dataset ${dataset}.`),
   runsNotStated: 'Where it runs: not stated in the inventory.',
   receivers: (lines: readonly string[]): string =>
@@ -93,26 +93,80 @@ export interface ProvenanceFacts {
   readonly inventoryHash: string;
   readonly inventoryIsDefault: boolean;
   readonly routerVersion: string;
+  /** Set when the router was loaded with --router. */
+  readonly routerFromSetting: boolean;
   readonly routerIsDefault: boolean;
+  readonly serverAddress: string;
+  readonly serverIsDefault: boolean;
 }
 
 export const NOT_DEFAULT_INVENTORY = "[not the release's default: an inventory file set with --inventory]";
 export const NOT_DEFAULT_ROUTER = "[not the release's default router]";
+export const NOT_DEFAULT_ROUTER_SET = "[not the release's default: a router build set with --router]";
+export const NOT_DEFAULT_SERVER = "[not the release's default: a server address set with --server]";
 
 /** The run's provenance: the startup line on stderr and the last line of every describe_source result. */
 export function provenanceLine(p: ProvenanceFacts): string {
   const inventoryMark = p.inventoryIsDefault ? '' : ` ${NOT_DEFAULT_INVENTORY}`;
-  const routerMark = p.routerIsDefault ? '' : ` ${NOT_DEFAULT_ROUTER}`;
+  const routerMark = p.routerIsDefault ? '' : ` ${p.routerFromSetting ? NOT_DEFAULT_ROUTER_SET : NOT_DEFAULT_ROUTER}`;
+  const serverMark = p.serverIsDefault ? '' : ` ${NOT_DEFAULT_SERVER}`;
   return (
     `Inventory ${p.inventoryId} ${p.inventoryVersion} (canonical hash ${p.inventoryHash})${inventoryMark}; ` +
-    `router ${p.routerVersion}${routerMark}.`
+    `router ${p.routerVersion}${routerMark}; ` +
+    `Socrata server ${p.serverAddress}${serverMark}.`
   );
 }
 
 export const SETTINGS = {
-  usage: 'Usage: civic-ai-tools-mcp [--inventory <path to an inventory file>]',
+  usage:
+    'Usage: civic-ai-tools-mcp [--inventory <path to an inventory file>] [--server <address of a Socrata MCP server>] [--router <path to a router build>]',
   missingValue: (flag: string): string => `The setting ${flag} needs a value.`,
   unknown: (arg: string): string => `Unknown setting: ${arg}.`,
   repeated: (flag: string): string => `The setting ${flag} is given more than once.`,
   inventoryFailed: (reason: string): string => `The inventory file could not be loaded: ${reason}`,
+  routerFailed: (reason: string): string => `The router build set with --router could not be loaded: ${reason}`,
+  serverNotAddress: 'The setting --server needs a full address, such as https://example.org/mcp.',
+  serverScheme: 'The setting --server needs an https address; an http address is accepted only for this machine (localhost).',
+  serverCredential: 'The setting --server takes no user name or password in its address: this version reads no credential.',
+} as const;
+
+/** The client's sentences for a call that has no result. Each says what was and was not sent. */
+export const CLIENT = {
+  timeLimit: (seconds: number): string =>
+    `The Socrata server sent no answer within ${seconds} seconds, so this client stopped the call; it was not sent again. Try a smaller request, or try later.`,
+  busy: (retryAfterSeconds: number | undefined): string =>
+    'The Socrata server asked for fewer requests (it answered "too many requests"), so the call has no result, and this client did not send it again.' +
+    (retryAfterSeconds === undefined
+      ? ' The server gave no time to wait before the next request.'
+      : ` The server asked that the next request wait ${retryAfterSeconds} ${retryAfterSeconds === 1 ? 'second' : 'seconds'}.`),
+  budget: (max: number): string => `This run's limit of ${max} requests to the Socrata server is reached, so the call was not sent.`,
+  closed: 'This server is ending its connection to the Socrata server, so the call was not sent.',
+  http: (status: number): string => `The Socrata server answered with HTTP status ${status}, so the call has no result; it was not sent again.`,
+  unreachable: 'The Socrata server could not be reached, so the call has no result; it was not sent again.',
+} as const;
+
+/** call_tool's sentences. Each refusal says that nothing was sent. */
+export const CALL = {
+  notAName: 'call_tool needs "name", the full name of a loaded source\'s tool as load_source listed it, so nothing was sent.',
+  unknownName:
+    'No source this server can call has a tool by that name, so nothing was sent. Call a tool by the full name load_source listed for it (<alias>__<tool>).',
+  ambiguous: (candidates: readonly string[]): string =>
+    `More than one source has a tool by that name, so nothing was sent. Call it by its full name: ${candidates.join(' or ')}.`,
+  fullName: (exposed: string): string => `call_tool takes a tool's full name, so nothing was sent. Call it as ${exposed}.`,
+  notLoaded: (alias: string): string =>
+    `${alias} is not loaded, so nothing was sent. Call load_source with "${alias}" first: it asks the person before anything is sent to the source.`,
+  packRefused: (portal: string, dataset: string | undefined): string =>
+    `This call names a portal, dataset or identifier outside what its source reads, so it was not sent. The source reads only the portal ${portal}` +
+    (dataset === undefined ? '.' : `, and in it only the dataset ${dataset}.`),
+  fetchForms: (portal: string): string =>
+    `A fetch identifier names the portal: dataset:${portal}:<dataset id>, or record:${portal}:<dataset id>:<row id>.`,
+  pinsDiffer: (host: string, differences: readonly string[]): string =>
+    `The Socrata server at ${host} differs from the server this source was checked against, so the call was not sent. Differences: ${differences.join('; ')}.`,
+  pinDifference: (member: string, pinned: string, observed: string | undefined): string =>
+    `${member} is ${observed === undefined ? 'not stated by the server' : `"${observed}" at the server`}, pinned "${pinned}"`,
+  noPins: 'This source states no pins to check its server against, so the call was not sent.',
+  cutRows: (kept: number, total: number, limit: string): string =>
+    `This result was cut to its first ${kept} of ${total} rows, to stay within ${limit} characters. The fields beside the rows are the server's, for the whole answer. For more rows, ask for fewer columns, or page with offset.`,
+  cutCharacters: (limit: string): string =>
+    `This result was cut at ${limit} characters, so it ends mid-way and is not complete. Ask for fewer rows or fewer columns.`,
 } as const;

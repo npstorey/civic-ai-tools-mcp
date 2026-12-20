@@ -1,0 +1,165 @@
+// call_tool's work (P4 registers the tool): resolve the exposed name through the router's map, refuse a source that
+// is not loaded, apply a pack's fixed values, hold the server to the pins at first contact, call, and cut a long
+// result by rows. Every refusal happens before anything is sent.
+import type { BasePin, CivicManifestEntry } from '@typedstandards/civic-typed-router';
+import type { Catalog } from './catalog.js';
+import { ClientError, type SocrataClient, type ToolResult } from './client.js';
+import { byteSize, logCall, type CallOutcomeName } from './log.js';
+import { applyPackFilter, packFilterOf } from './pack-filter.js';
+import type { SourceState } from './state.js';
+import { CALL } from './words.js';
+
+/** A result over this many characters is cut. */
+export const RESULT_CUT_CHARS = 50_000;
+
+export interface CallContext {
+  readonly catalog: Catalog;
+  readonly state: SourceState;
+  readonly client: Pick<SocrataClient, 'firstContact' | 'callTool'>;
+}
+
+/** call_tool's result, as the MCP tool returns it. */
+export interface CallResult {
+  readonly content: readonly unknown[];
+  readonly isError?: true;
+}
+
+const refusal = (text: string): CallResult => ({ content: [{ type: 'text', text }], isError: true });
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** The pin lists a call through `entry` is held to: a pack's own; for the server entry, every distinct list of the
+ *  packs over it, each of which must match. */
+export function pinListsFor(catalog: Catalog, entry: CivicManifestEntry): ReadonlyArray<readonly BasePin[]> {
+  if (entry.pack !== undefined) return [entry.pack.basePins];
+  const lists = new Map<string, readonly BasePin[]>();
+  for (const pack of catalog.loaded.callable) {
+    if (pack.base === entry.sourceId && pack.pack !== undefined) lists.set(JSON.stringify(pack.pack.basePins), pack.pack.basePins);
+  }
+  return [...lists.values()];
+}
+
+/** The pins check at first contact: `undefined` when the server matches, else the sentence naming the differences. */
+export async function pinsRefusal(ctx: CallContext, entry: CivicManifestEntry): Promise<string | undefined> {
+  const lists = pinListsFor(ctx.catalog, entry);
+  if (lists.length === 0 || lists.some((l) => l.length === 0)) return CALL.noPins;
+  const { observed } = await ctx.client.firstContact();
+  const differences: string[] = [];
+  for (const list of lists) {
+    const check = ctx.catalog.router.checkBasePins(list, observed);
+    if (!check.ok) for (const d of check.differences) differences.push(CALL.pinDifference(d.member, d.pinned, d.observed));
+  }
+  return differences.length === 0 ? undefined : CALL.pinsDiffer(ctx.catalog.server.host, [...new Set(differences)]);
+}
+
+/** The rows of a parsed result: the value itself when it is an array, or its `data` array (the Socrata server's
+ *  answer shape). */
+function rowsOf(value: unknown): { rows: readonly unknown[]; rebuild: (rows: readonly unknown[]) => unknown } | undefined {
+  if (Array.isArray(value)) return { rows: value, rebuild: (rows) => rows };
+  if (isRecord(value) && Array.isArray(value.data)) return { rows: value.data, rebuild: (rows) => ({ ...value, data: rows }) };
+  return undefined;
+}
+
+const LIMIT_WORDS = RESULT_CUT_CHARS.toLocaleString('en-US');
+
+/** One text cut to `limit` characters in all: by rows, as valid JSON with a sentence stating the rows kept, when it
+ *  is JSON with rows; else by characters, with a sentence saying so. */
+export function cutText(text: string, limit: number = RESULT_CUT_CHARS): { blocks: string[]; kept?: number; total?: number } {
+  if (text.length <= limit) return { blocks: [text] };
+  const limitWords = limit === RESULT_CUT_CHARS ? LIMIT_WORDS : limit.toLocaleString('en-US');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = undefined;
+  }
+  const found = parsed === undefined ? undefined : rowsOf(parsed);
+  if (found !== undefined) {
+    const total = found.rows.length;
+    const indent = text.includes('\n') ? 2 : undefined;
+    const sentenceRoom = CALL.cutRows(total, total, limitWords).length + 1;
+    const serialize = (n: number): string => JSON.stringify(found.rebuild(found.rows.slice(0, n)), null, indent);
+    const room = limit - sentenceRoom;
+    let lo = 0;
+    let hi = total;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (serialize(mid).length <= room) lo = mid;
+      else hi = mid - 1;
+    }
+    if (serialize(lo).length <= room) return { blocks: [serialize(lo), CALL.cutRows(lo, total, limitWords)], kept: lo, total };
+  }
+  const sentence = CALL.cutCharacters(limitWords);
+  return { blocks: [text.slice(0, Math.max(0, limit - sentence.length - 1)), sentence] };
+}
+
+/** A server result with its text cut when it is over the limit. Non-text blocks pass as they are. */
+export function cutResult(result: ToolResult): { content: unknown[]; cut: boolean; kept?: number; total?: number } {
+  const texts = result.content.filter((b): b is { type: 'text'; text: string } => isRecord(b) && b.type === 'text' && typeof b.text === 'string');
+  const chars = texts.reduce((n, b) => n + b.text.length, 0);
+  if (chars <= RESULT_CUT_CHARS) return { content: [...result.content], cut: false };
+  const others = result.content.filter((b) => !texts.includes(b as { type: 'text'; text: string }));
+  const joined = texts.length === 1 ? (texts[0]?.text ?? '') : texts.map((b) => b.text).join('\n');
+  const cut = cutText(joined);
+  return {
+    content: [...cut.blocks.map((text) => ({ type: 'text', text })), ...others],
+    cut: true,
+    ...(cut.kept === undefined ? {} : { kept: cut.kept }),
+    ...(cut.total === undefined ? {} : { total: cut.total }),
+  };
+}
+
+/** One call_tool call. Never throws: a refusal or a failure is a result with `isError`. */
+export async function callTool(ctx: CallContext, name: unknown, args: unknown): Promise<CallResult> {
+  const started = performance.now();
+  const argBytes = byteSize(args ?? {});
+  const done = (outcome: CallOutcomeName, result: CallResult, extra: Record<string, number | boolean> = {}): CallResult => {
+    logCall(outcome, { argBytes, resultBytes: byteSize(result.content), ms: Math.round(performance.now() - started), ...extra });
+    return result;
+  };
+  if (typeof name !== 'string' || name === '') return done('not-a-name', refusal(CALL.notAName));
+  const callArgs: Record<string, unknown> = isRecord(args) ? { ...args } : {};
+
+  const { catalog } = ctx;
+  const resolved = catalog.router.resolveCalledName(catalog.loaded.router.dispatchMap, catalog.callableIds, name);
+  if (!resolved.ok) {
+    return done('unknown-name', refusal(resolved.reason === 'ambiguous' ? CALL.ambiguous(resolved.candidates) : CALL.unknownName));
+  }
+  if (resolved.spelling !== 'aliased') return done('unknown-name', refusal(CALL.fullName(resolved.exposedName)));
+  const entry = catalog.byAlias.get(resolved.alias);
+  if (entry === undefined) return done('unknown-name', refusal(CALL.unknownName));
+  if (!ctx.state.loaded.has(entry.alias)) return done('not-loaded', refusal(CALL.notLoaded(entry.alias)));
+
+  let toSend = callArgs;
+  let filled = 0;
+  const filter = packFilterOf(entry);
+  if (filter !== undefined) {
+    const outcome = applyPackFilter(filter, resolved.upstreamName, callArgs);
+    if (!outcome.ok) {
+      const refused = CALL.packRefused(filter.portal, filter.datasetId);
+      return done('pack-refused', refusal(outcome.namesNoPortal === true ? `${refused} ${CALL.fetchForms(filter.portal)}` : refused));
+    }
+    toSend = outcome.args;
+    filled = outcome.filled.length;
+  }
+
+  try {
+    const differs = await pinsRefusal(ctx, entry);
+    if (differs !== undefined) return done('pins-differ', refusal(differs));
+    const result = await ctx.client.callTool(resolved.upstreamName, toSend);
+    const cut = cutResult(result);
+    const out: CallResult = { content: cut.content, ...(result.isError === true ? { isError: true as const } : {}) };
+    return done('sent', out, {
+      filled,
+      serverBytes: byteSize(result.content),
+      cut: cut.cut,
+      ...(cut.kept === undefined ? {} : { keptRows: cut.kept, rows: cut.total ?? 0 }),
+      isError: result.isError === true,
+    });
+  } catch (err) {
+    if (err instanceof ClientError) return done('client-failed', refusal(err.sentence));
+    throw err;
+  }
+}
