@@ -10,7 +10,8 @@ import { createRuntime, type Runtime, type RuntimeOptions } from '../dist/server
 import { APPROVAL_FORM, CALL, LOAD } from '../dist/words.js';
 import { at } from './root.js';
 import { connect, ERAS, plain, type Connection, type ConnectOptions, type Era } from './mcp.js';
-import { GUIDANCE, startStub, type Stub } from './stub.js';
+import { createHash } from 'node:crypto';
+import { GUIDANCE, GUIDANCE_LOCAL, GUIDANCE_PROVENANCE, startStub, type Stub } from './stub.js';
 
 const pkg = JSON.parse(readFileSync(at('package.json'), 'utf8')) as { name: string; version: string };
 const PACK = 'data_cityofnewyork_us';
@@ -372,8 +373,10 @@ test('Load result: prose, then the guidance, then the tools and their schemas; o
 
 test('Quote test (D3): a fixed line of the served guidance appears in the load result, Markdown removed', async () => {
   const QUOTE = '- **Plan first**: Before executing any tool calls, briefly state your plan: what dataset you\'ll query, what timeframe, what filters, and how you interpreted the user\'s question.';
-  const served = GUIDANCE.messages.map((m) => m.content.text).join('\n');
-  assert.ok(served.includes(QUOTE), 'the line is in the captured guidance');
+  // The line is in the base guidance (src/skills/base.ts at the provenance commit), so both variants carry it.
+  for (const variant of [GUIDANCE, GUIDANCE_LOCAL]) {
+    assert.ok(variant.messages.map((m) => m.content.text).join('\n').includes(QUOTE), `the line is in: ${variant.description}`);
+  }
   for (const alias of [PACK, SERVER]) {
     const s = await setup({ allow: { sources: new Set([alias]), servers: new Set() } });
     try {
@@ -384,6 +387,34 @@ test('Quote test (D3): a fixed line of the served guidance appears in the load r
       await s.done();
     }
   }
+});
+
+test('D5: a load asks the Socrata server for the local guidance variant, for a pack and for the server', async () => {
+  for (const alias of [PACK, SERVER]) {
+    const s = await setup({ allow: { sources: new Set([alias]), servers: new Set() } });
+    try {
+      const c = await s.open({ era: 'modern' });
+      const r = await c.call('load_source', { alias });
+      assert.equal(r.isError, false, r.text);
+      const asked = s.stub.requests.filter((q) => q.rpc === 'prompts/get').map((q) => q.params);
+      assert.deepEqual(asked, [{ name: 'skill-guidance', arguments: { modality: 'local' } }], alias);
+      const guidance = r.text.slice(r.text.indexOf(LOAD.guidanceHeading(alias)), r.text.indexOf(LOAD.toolsHeading));
+      assert.ok(guidance.includes('# Socrata MCP Skill — Local Overlay'), `${alias}: the local overlay`);
+      assert.doesNotMatch(guidance, /Web Overlay|Reference-Demo Posture/, alias);
+    } finally {
+      await s.done();
+    }
+  }
+});
+
+test('D5: the guidance fixtures are the server\'s composition at the recorded commit, by hash', () => {
+  const hash = (t: string): string => createHash('sha256').update(t).digest('hex');
+  assert.equal(hash(GUIDANCE_LOCAL.messages[0]?.content.text ?? ''), GUIDANCE_PROVENANCE.local.sha256);
+  assert.equal(hash(GUIDANCE.messages[0]?.content.text ?? ''), GUIDANCE_PROVENANCE.web.sha256);
+  assert.equal(GUIDANCE_LOCAL.description, 'Socrata query skill guidance (local mode)');
+  const local = GUIDANCE_LOCAL.messages[0]?.content.text ?? '';
+  assert.ok(local.startsWith('# Socrata MCP Companion Skill — Base Guidance\n'), 'base first');
+  assert.ok(local.includes('\n\n---\n\n# Socrata MCP Skill — Local Overlay\n'), 'then the local overlay, after the separator');
 });
 
 test('D3: the pack\'s guidance names its own tools, never the base server\'s, and no search tool the pack lacks', async () => {
