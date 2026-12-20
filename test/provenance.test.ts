@@ -1,6 +1,6 @@
 // C3 (P2) and C6 (P3, AC12): the run's provenance, from the built bin over stdio: the startup line on stderr and a
 // describe_source result. With defaults, nothing is marked; each of --inventory, --server and --router marks its own
-// item, alone and together.
+// item, alone and together. P4: the startup line ends with the sentence naming what --allow allows.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -8,6 +8,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { canonicalJson, sha256Hex } from '@typedstandards/civic-typed-router';
+import { SETTINGS } from '../dist/words.js';
 import { at } from './root.js';
 
 const STATED_HASH = '46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934';
@@ -59,10 +60,15 @@ function run(args: readonly string[], messages: ReadonlyArray<Record<string, unk
 
 const describeSocrata = { id: 1, method: 'tools/call', params: { name: 'describe_source', arguments: { alias: 'socrata' } } };
 
+/** The startup line's provenance: the line after "startup", less its last sentence, which names what --allow allows
+ *  (P4) and is checked here to be none. */
 function startupLine(stderr: string): string {
   const line = stderr.split('\n').find((l) => / startup /.test(l));
   assert.ok(line !== undefined, `a startup line on stderr:\n${stderr}`);
-  return line.slice(line.indexOf(' startup ') + ' startup '.length);
+  const rest = line.slice(line.indexOf(' startup ') + ' startup '.length);
+  const allowed = ` ${SETTINGS.allowed([])}`;
+  assert.ok(rest.endsWith(allowed), `the startup line ends by naming what --allow allows: ${rest}`);
+  return rest.slice(0, -allowed.length);
 }
 
 function describeLastLine(r: Run): string {

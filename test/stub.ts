@@ -1,6 +1,6 @@
 // A recording stub of the Socrata MCP server on 127.0.0.1: 2025-era Streamable HTTP with a session id, the tool list
-// captured from the server (test/fixtures/socrata-tools.json, which matches the inventory's pins), and a tools/call
-// handler each test sets. It records every request and the most requests it held open at once. Tests send nothing
+// captured from the server (test/fixtures/socrata-tools.json, which matches the inventory's pins), its skill-guidance
+// prompt in the variant each prompts/get asks for (GUIDANCE_PROVENANCE), and a tools/call handler each test sets. It records every request and the most requests it held open at once. Tests send nothing
 // to any other address.
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ export interface Recorded {
   readonly userAgent: string | undefined;
   readonly sessionId: string | undefined;
   readonly accept: string | undefined;
-  /** The JSON-RPC params, for initialize and tools/call. */
+  /** The JSON-RPC params, for initialize, tools/call and prompts/get. */
   readonly params: Record<string, unknown> | undefined;
 }
 
@@ -27,6 +27,8 @@ export interface StubOptions {
   readonly tools?: readonly unknown[];
   readonly serverInfo?: { readonly name: string; readonly version: string };
   readonly call?: (params: Record<string, unknown>) => CallReply;
+  /** The prompts/get result; by default the skill guidance in the variant the request's `modality` names. */
+  readonly prompt?: Record<string, unknown>;
 }
 
 export interface Stub {
@@ -47,6 +49,32 @@ interface Fixture {
 }
 
 export const FIXTURE: Fixture = JSON.parse(readFileSync(at('test', 'fixtures', 'socrata-tools.json'), 'utf8')) as Fixture;
+
+type PromptResult = { readonly description: string; readonly messages: ReadonlyArray<{ role: string; content: { type: string; text: string } }> };
+
+/**
+ * Where the two skill-guidance variants come from. Both are the Socrata server's `composeSkillGuidance`
+ * (src/skills/compose.ts) at commit 393a86dc3f9c7eaeaca567cf675dfa943c3e5eb6, read from that repository's sources, never
+ * fetched from a server: `local` is src/skills/base.ts and src/skills/local.ts with SKILL_POSTURE unset; `web` is
+ * base.ts, web.ts and web-reference-demo.ts with SKILL_POSTURE=reference-demo, and is byte-equal to the text captured
+ * from the server on the spike branch. `sha256` is of each variant's message text.
+ */
+export const GUIDANCE_PROVENANCE = {
+  commit: '393a86dc3f9c7eaeaca567cf675dfa943c3e5eb6',
+  local: { file: 'socrata-guidance-local.json', sources: ['src/skills/base.ts', 'src/skills/local.ts'], sha256: '251bf2d499439f1c0ddee36b207b456dce0204fa5a2bacc5dd10af819999ee30' },
+  web: {
+    file: 'socrata-guidance.json',
+    sources: ['src/skills/base.ts', 'src/skills/web.ts', 'src/skills/web-reference-demo.ts'],
+    sha256: 'e1d5a1d620287a2502feb2082846207a0b30e23ccca0447c04a1e8c5613b141e',
+  },
+} as const;
+
+const promptFixture = (file: string): PromptResult => JSON.parse(readFileSync(at('test', 'fixtures', file), 'utf8')) as PromptResult;
+
+/** The Socrata server's skill-guidance prompt result, web variant (what the router asks for by default). */
+export const GUIDANCE: PromptResult = promptFixture(GUIDANCE_PROVENANCE.web.file);
+/** The Socrata server's skill-guidance prompt result, local variant. */
+export const GUIDANCE_LOCAL: PromptResult = promptFixture(GUIDANCE_PROVENANCE.local.file);
 
 export const rowsResult = (rows: readonly unknown[]): Record<string, unknown> => ({
   content: [{ type: 'text', text: JSON.stringify({ data: rows, returned_rows: rows.length }) }],
@@ -92,7 +120,7 @@ export async function startStub(options: StubOptions = {}): Promise<Stub> {
         userAgent: header('user-agent'),
         sessionId: header('mcp-session-id'),
         accept: header('accept'),
-        params: rpc === 'initialize' || rpc === 'tools/call' ? params : undefined,
+        params: rpc === 'initialize' || rpc === 'tools/call' || rpc === 'prompts/get' ? params : undefined,
       });
       if (req.method === 'DELETE') {
         res.writeHead(200).end();
@@ -122,6 +150,13 @@ export async function startStub(options: StubOptions = {}): Promise<Stub> {
         case 'tools/list':
           json({ tools });
           return;
+        case 'prompts/get': {
+          // As the server over HTTP does: "web", or no modality, gets the web variant; any other modality the local one.
+          const modality = isRecord(params?.arguments) ? params.arguments.modality : undefined;
+          const web = modality === undefined || modality === '' || modality === 'web';
+          json(options.prompt ?? ((web ? GUIDANCE : GUIDANCE_LOCAL) as unknown as Record<string, unknown>));
+          return;
+        }
         case 'tools/call': {
           const reply = call(params ?? {});
           if (reply.kind === 'silent') return;

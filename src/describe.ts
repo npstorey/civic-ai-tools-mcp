@@ -4,7 +4,7 @@ import type { Catalog } from './catalog.js';
 import { DESCRIBE_RESULT } from './words.js';
 
 type Hosting = CivicManifestEntry['hostings'][number];
-type Posture = Hosting['logging'][number];
+export type Posture = Hosting['logging'][number];
 
 export interface DescribeOutcome {
   readonly text: string;
@@ -12,7 +12,7 @@ export interface DescribeOutcome {
 }
 
 /** The portal a pack reads: its `api.host`. Undefined for the server entry, which reads any portal. */
-function portalOf(entry: CivicManifestEntry): string | undefined {
+export function portalOf(entry: CivicManifestEntry): string | undefined {
   return entry.base === undefined ? undefined : entry.api?.host;
 }
 
@@ -31,7 +31,7 @@ function runsLine(catalog: Catalog, entry: CivicManifestEntry): string {
   return DESCRIBE_RESULT.runsPack(base.displayName, base.alias, catalog.server.host, portal, entry.api?.dataset);
 }
 
-function receiverLine(entry: CivicManifestEntry, posture: Posture): string {
+export function receiverLine(entry: CivicManifestEntry, posture: Posture): string {
   if (posture.statedBy === 'manifest') {
     return DESCRIBE_RESULT.statedHolder(
       posture.holder,

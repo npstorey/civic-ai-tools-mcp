@@ -35,9 +35,10 @@ function fields(f: LogFields): string {
     .join('');
 }
 
-/** The startup line: the run's provenance (`provenanceLine`), which names files and versions, never a request. */
-export function logStartup(provenance: string): void {
-  write(`startup ${provenance}`);
+/** The startup line: the run's provenance (`provenanceLine`), which names files and versions, never a request, then
+ *  what `--allow` allows (`SETTINGS.allowed`). */
+export function logStartup(provenance: string, allowed: string): void {
+  write(`startup ${provenance} ${allowed}`);
 }
 
 /** A new connection's server instance. */
@@ -66,4 +67,42 @@ export type CallOutcomeName = 'sent' | 'not-a-name' | 'unknown-name' | 'not-load
 /** One call_tool call: its outcome, and sizes, counts and time. */
 export function logCall(outcome: CallOutcomeName, f: LogFields): void {
   write(`tool name=call_tool outcome=${outcome}${fields(f)}`);
+}
+
+/** How a load_source call ended, from a fixed set. */
+export type LoadOutcomeName =
+  | 'loaded'
+  | 'already-loaded'
+  | 'unknown-alias'
+  | 'asked'
+  | 'declined'
+  | 'cancelled'
+  | 'no-answer'
+  | 'needs-allow'
+  | 'failed';
+
+/** One load_source call: its outcome, and sizes, counts and time. Never the alias asked for. */
+export function logLoad(outcome: LoadOutcomeName, f: LogFields): void {
+  write(`tool name=load_source outcome=${outcome}${fields(f)}`);
+}
+
+/** A step of the approval, from a fixed set: the form asked, an answer read, or no form possible. */
+export type ApprovalEvent = 'asked' | 'answer' | 'needs-allow';
+
+/** What the step found, from a fixed set. */
+export type ApprovalResultName =
+  | 'asked'
+  | 'allow'
+  | 'allow-server'
+  | 'form'
+  | 'form-server'
+  | 'earlier'
+  | 'declined'
+  | 'cancelled'
+  | 'no-answer'
+  | 'needs-allow';
+
+/** One approval step: its event and result, and yes/no facts and sizes. Never the alias or the form's words. */
+export function logApproval(event: ApprovalEvent, result: ApprovalResultName, f: LogFields): void {
+  write(`approval event=${event} result=${result}${fields(f)}`);
 }

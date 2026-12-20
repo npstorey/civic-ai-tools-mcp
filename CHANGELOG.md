@@ -35,6 +35,25 @@ All notable changes to this package are recorded here. The format follows
 - The `--server <address>` and `--router <path>` settings. The provenance line names the Socrata server's address,
   and marks each of the inventory, router and server when it is not the release's default.
 - `scripts/live-call.mjs`: one call through the client, at most 8 requests, each printed with its status and time.
+- `load_source` and `call_tool`, making the four tools; the tool list is the same before and after a load or a call,
+  and on every connection. Both are annotated open-world and not destructive.
+- The approval before any request to a source: a short form naming the source, the first sentence of its
+  description, where its queries go and who receives them, with Accept (this source) and Decline, and one optional box,
+  unticked by default, that widens an Accept to every source on the same server; no field is required. An approval
+  lasts until the app is closed. On the 2026-07-28 era the form is an `input_required` result with a signed
+  `requestState` carrying its issue time; an answer with a state that fails to verify, names another source, was
+  answered before, or is more than 60 s old counts as no answer. On the 2025 era the server asks within the call and
+  waits at most 60 s itself. Decline, cancel and no answer each send nothing and return their own text.
+- The `--allow <alias>` and `--allow server:<alias>` settings, repeatable: what they name loads without the form.
+  A value the inventory does not hold is refused at startup, and the startup line names what is allowed. A client
+  without form elicitation loads only what they allow; otherwise the result names the exact line to add.
+- The load result: what was loaded and how it was approved, a pack's portal rule, the citation, the provenance line,
+  the source's guidance from the Socrata server, then the tools' full names and their schemas. The guidance is the
+  server's `skill-guidance` prompt in its local variant (`modality: "local"`): its base guidance with the overlay for
+  local clients, not the web overlay. A pack's guidance is composed as for a run locked to its one portal, naming the
+  pack's own tools.
+- A slot for the hosted server's operator statement, shown on the form for that host with its address and the date
+  it was read; empty in this release, so the form names the host and what the inventory states.
 
 ### Changed
 

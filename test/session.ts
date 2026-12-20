@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { InMemoryTransport, type JSONRPCMessage } from '@modelcontextprotocol/server';
 import { createCatalog, type Catalog } from '../dist/catalog.js';
-import { createServer } from '../dist/server.js';
+import { createRuntime, createServer, type Runtime } from '../dist/server.js';
 import type { Settings } from '../dist/settings.js';
 import { at } from './root.js';
 
@@ -19,15 +19,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 let connections = 0;
 
-/** Opens one connection to a new server instance over `catalog` and completes the handshake. */
-export async function openSession(catalog: Catalog = createCatalog({})): Promise<Session> {
+/** Opens one connection to a new server instance over `runtime` (a new one over `catalog` by default) and completes
+ *  the handshake. A runtime made here holds a client that has sent nothing. */
+export async function openSession(catalog: Catalog = createCatalog({}), runtime: Runtime = createRuntime(catalog)): Promise<Session> {
   const [client, server] = InMemoryTransport.createLinkedPair();
   const pending = new Map<number, (message: Record<string, unknown>) => void>();
   client.onmessage = (message: JSONRPCMessage) => {
     const m: unknown = message;
     if (isRecord(m) && typeof m.id === 'number') pending.get(m.id)?.(m);
   };
-  await createServer(catalog, (connections += 1)).connect(server);
+  await createServer(runtime, (connections += 1)).connect(server);
   await client.start();
   let nextId = 0;
   const request = async (method: string, params?: Record<string, unknown>): Promise<unknown> => {
