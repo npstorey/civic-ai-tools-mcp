@@ -249,14 +249,17 @@ export const LOAD = {
     'A setting added there applies each time the app starts this server. Tell the person this, and in your answer say what could not be checked without it.',
   failed: (alias: string, sentence: string): string => `${alias} was not loaded. ${sentence}`,
   portalRule: (portal: string, dataset: string | undefined): string =>
-    `This source reads one portal, ${portal}` +
-    (dataset === undefined ? '' : `, and in it only the dataset ${dataset}`) +
-    ': call_tool fills the portal in when a call leaves it out, and refuses a call that names another.',
+    dataset === undefined
+      ? `This source reads one portal, ${portal}. call_tool fills the portal in when a call leaves it out, and refuses a call that names another portal: such a call is not sent.`
+      : `This source reads one portal, ${portal}, and one dataset in it, ${dataset}. call_tool fills the portal and the dataset in when a call leaves them out, and refuses a call that names another portal or another dataset: such a call is not sent.`,
   citation: (citation: string): string => `Cite results by ${citation}.`,
   noRecord: 'Answers through this server carry no signed record.',
   guidanceHeading: (alias: string): string => `GUIDANCE for ${alias}, from the Socrata server (read it before calling):`,
-  packGuidanceIntro: (portal: string): string =>
-    `The Socrata server's guidance below is written for every Socrata portal. This source reads only ${portal}: the section ONE SOCRATA PORTAL ONLY at its end says what of it does not apply here.`,
+  packGuidanceIntro: (portal: string, dataset: string | undefined): string =>
+    `The Socrata server's guidance below is written for every Socrata portal. This source reads only ${portal}` +
+    (dataset === undefined ? '' : `, and in it only the dataset ${dataset}`) +
+    ': the section ONE SOCRATA PORTAL ONLY at its end says what of it does not apply here' +
+    (dataset === undefined ? '.' : ', and what it says of other datasets does not apply either.'),
   toolsHeading: 'TOOLS you can now call through call_tool:',
   schemasHeading: 'TOOL SCHEMAS (JSON, one per tool):',
 } as const;

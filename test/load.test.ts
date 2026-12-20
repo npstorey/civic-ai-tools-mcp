@@ -348,7 +348,7 @@ test('Load result: prose, then the guidance, then the tools and their schemas; o
       LOAD.noRecord,
       s.catalog.provenanceLine,
       LOAD.guidanceHeading(PACK),
-      LOAD.packGuidanceIntro(NYC),
+      LOAD.packGuidanceIntro(NYC, undefined),
       'ONE SOCRATA PORTAL ONLY',
       LOAD.toolsHeading,
       `- ${PACK}__get_data`,

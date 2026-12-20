@@ -72,7 +72,7 @@ export async function composeGuidance(ctx: LoadContext, entry: CivicManifestEntr
   const view = packView(catalog, entry, base);
   const block = await base.guidance.fetchText(guidance, view);
   const lock = catalog.router.portalLockSectionFor(portal, [], view);
-  const composed = [LOAD.packGuidanceIntro(portal), block, lock].join('\n\n');
+  const composed = [LOAD.packGuidanceIntro(portal, packFilterOf(entry)?.datasetId), block, lock].join('\n\n');
   return { text: composed.split('\n').filter((line) => !line.includes(NOT_OFFERED)).join('\n'), fetched };
 }
 
