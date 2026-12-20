@@ -259,8 +259,11 @@ export const LOAD = {
   citation: (citation: string): string => `Cite results by ${citation}.`,
   noRecord: 'Answers through this server carry no signed record yet. Answers on the civic-ai-tools website carry one.',
   guidanceHeading: (alias: string): string => `GUIDANCE for ${alias}, from the Socrata server (read it before calling):`,
-  packGuidanceIntro: (portal: string, dataset: string | undefined): string =>
-    `The Socrata server's guidance below is written for every Socrata portal. This source reads only ${portal}` +
+  /** The heading when the Socrata server's guidance could not be read and the router's built-in text stands in. */
+  guidanceHeadingBuiltIn: (alias: string): string =>
+    `GUIDANCE for ${alias}: the router's built-in guidance, because the Socrata server's guidance could not be read (read it before calling):`,
+  packGuidanceIntro: (portal: string, dataset: string | undefined, fromServer = true): string =>
+    `${fromServer ? "The Socrata server's guidance" : 'The guidance'} below is written for every Socrata portal. This source reads only ${portal}` +
     (dataset === undefined ? '' : `, and in it only the dataset ${dataset}`) +
     ': the section ONE SOCRATA PORTAL ONLY at its end says what of it does not apply here' +
     (dataset === undefined ? '.' : ', and what it says of other datasets does not apply either.'),

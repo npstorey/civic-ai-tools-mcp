@@ -72,7 +72,7 @@ export async function composeGuidance(ctx: LoadContext, entry: CivicManifestEntr
   const view = packView(catalog, entry, base);
   const block = await base.guidance.fetchText(guidance, view);
   const lock = catalog.router.portalLockSectionFor(portal, [], view);
-  const composed = [LOAD.packGuidanceIntro(portal, packFilterOf(entry)?.datasetId), block, lock].join('\n\n');
+  const composed = [LOAD.packGuidanceIntro(portal, packFilterOf(entry)?.datasetId, fetched), block, lock].join('\n\n');
   return { text: composed.split('\n').filter((line) => !line.includes(NOT_OFFERED)).join('\n'), fetched };
 }
 
@@ -91,8 +91,10 @@ function approvedWords(ctx: LoadContext, entry: CivicManifestEntry, by: Approved
   }
 }
 
-/** The load result's text, once the source is approved, its server checked and its guidance read. */
-function loadedText(ctx: LoadContext, entry: CivicManifestEntry, by: ApprovedBy, guidance: string): string {
+/** The load result's text, once the source is approved, its server checked and its guidance read. The guidance's
+ *  heading says whose it is: the Socrata server's when it was read, else the router's built-in text, which the router
+ *  gives when the server's guidance request fails. */
+function loadedText(ctx: LoadContext, entry: CivicManifestEntry, by: ApprovedBy, guidance: { text: string; fetched: boolean }): string {
   const { catalog } = ctx;
   const tools = catalog.router.entryToolsInView(entry, catalog.loaded.router.aliasedView);
   const filter = packFilterOf(entry);
@@ -105,7 +107,7 @@ function loadedText(ctx: LoadContext, entry: CivicManifestEntry, by: ApprovedBy,
   ];
   return [
     prose.join('\n'),
-    `${LOAD.guidanceHeading(entry.alias)}\n\n${guidance}`,
+    `${guidance.fetched ? LOAD.guidanceHeading(entry.alias) : LOAD.guidanceHeadingBuiltIn(entry.alias)}\n\n${guidance.text}`,
     `${LOAD.toolsHeading}\n${tools.map((t) => `- ${t.function.name}`).join('\n')}`,
     `${LOAD.schemasHeading}\n${tools.map((t) => `${t.function.name}:\n${JSON.stringify(t)}`).join('\n\n')}`,
   ].join('\n\n');
@@ -152,7 +154,7 @@ export async function loadSource(
     if (differs !== undefined) return done('failed', text(LOAD.failed(entry.alias, differs), true), { pinsDiffer: true });
     const guidance = await composeGuidance(ctx, entry);
     ctx.state.loaded.add(entry.alias);
-    return done('loaded', text(loadedText(ctx, entry, approval.by, guidance.text)), { guidanceFetched: guidance.fetched, guidanceBytes: byteSize(guidance.text) });
+    return done('loaded', text(loadedText(ctx, entry, approval.by, guidance)), { guidanceFetched: guidance.fetched, guidanceBytes: byteSize(guidance.text) });
   } catch (err) {
     if (err instanceof ClientError) return done('failed', text(LOAD.failed(entry.alias, err.sentence), true));
     throw err;
