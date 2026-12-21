@@ -45,3 +45,27 @@ export function packListProblems(packed, expected) {
   if (missing.length > 0) problems.push(`files missing: ${missing.join(', ')}`);
   return problems;
 }
+
+// The publish run's parts: typed in publish-lib.d.mts, written in the next commit.
+const notYet = () => {
+  throw new Error('not written yet');
+};
+export const REGISTRY = 'https://registry.npmjs.org';
+export const DEFAULT_WAIT_SECONDS = 0;
+export const USAGE = '';
+export const TOOL_NAMES = Object.freeze([]);
+export const registryUrl = notYet;
+export const registryHeaders = notYet;
+export const fetchRegistryDocument = async () => notYet();
+export const versionOnRegistry = notYet;
+export const localDate = notYet;
+export const expectedHeading = notYet;
+export const changelogHeadingProblem = notYet;
+export const isFullSha = notYet;
+export const readBackProblems = notYet;
+export const waitDelays = notYet;
+export const publishArgs = notYet;
+export const oneLine = notYet;
+export const parsePublishArgs = notYet;
+export const smokeRun = async () => notYet();
+export const runPublish = async () => notYet();
