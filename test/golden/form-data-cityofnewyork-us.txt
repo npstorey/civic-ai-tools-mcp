@@ -1,0 +1,9 @@
+The AI asks to use NYC Open Data Portal (alias data_cityofnewyork_us). Nothing has been sent to it yet.
+What it is: Open data that the City of New York publishes on its Socrata portal, NYC Open Data Portal (data.cityofnewyork.us): the portal's catalog of datasets, searched and queried with the portal fixed to data.cityofnewyork.us.
+If you accept, the AI's queries go to the Socrata MCP server at socrata-mcp.civicaitools.org, which sends them on to the portal data.cityofnewyork.us.
+Who receives a call's arguments, in the order the data flows:
+- The operator of the Socrata MCP server at socrata-mcp.civicaitools.org. Its statement, read 2026-12-21, says: The server writes one log line for each step of a request, and each line records the request's shape, never its text. (https://github.com/npstorey/socrata-mcp-server/blob/393a86dc3f9c7eaeaca567cf675dfa943c3e5eb6/HOSTED.md)
+- The operator of the portal data.cityofnewyork.us. The inventory states no logging facts for it; it leaves them to that operator's own statement.
+Accept allows this source until the app is closed (in Claude Code, until it exits). Decline allows nothing. If no answer arrives within 60 seconds, nothing is allowed.
+
+Inventory civic 2026-12-10.2 (canonical hash 46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934); router 0.13.1; Socrata server https://socrata-mcp.civicaitools.org/mcp.
