@@ -5,7 +5,7 @@ All notable changes to this package are recorded here. The format follows
 [Semantic Versioning](https://semver.org/). A release's heading is the version in square brackets, an em dash and the
 date, `## [0.1.0] — 2026-12-21`; `scripts/publish.mjs` checks that form.
 
-## [Unreleased]
+## [0.1.0] — 2026-12-21
 
 ### Added
 
