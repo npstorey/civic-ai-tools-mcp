@@ -3,6 +3,10 @@
 `civic-ai-tools-mcp` runs on your machine as a process that Claude Code starts. This page says what that process
 sends, to whom and when, and what it writes in its logs. Each claim names the file that holds it.
 
+The file paths this page names are in the package's source repository, at the tag of this release:
+[npstorey/civic-ai-tools-mcp](https://github.com/npstorey/civic-ai-tools-mcp). The package from npm carries the built
+files, not the sources or the tests.
+
 ## Who receives a request
 
 The process sends requests to one address: the Socrata MCP server it is set to reach. By default that is
@@ -16,8 +20,9 @@ address.
   other file in `src/` makes a request or imports a network module.
 - What the inventory states about each receiver's logging is shown by `describe_source` and on the approval form
   (`src/describe.ts`, `src/approval.ts`). For the Socrata server and the portals, the inventory states no logging facts
-  and leaves them to each operator's own statement. This release does not yet carry the Socrata server operator's
-  statement; the slot for it is in `src/statement.ts`, and the form shows it once a release fills it.
+  and leaves them to each operator's own statement. This release carries the Socrata MCP server operator's statement
+  ([HOSTED.md](https://github.com/npstorey/socrata-mcp-server/blob/393a86dc3f9c7eaeaca567cf675dfa943c3e5eb6/HOSTED.md), read 2026-12-21) in `src/statement.ts`. For the default address, the form quotes its sentence
+  on what the server logs, with the date it was read and the page; for a server set with `--server`, it does not.
 
 ## When a request is sent
 
