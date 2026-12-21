@@ -23,8 +23,8 @@ Four tools, always the same four:
 
 ## Install in Claude Code
 
-The package is not yet published. From its first release on npm, either of these lines adds it. The first asks you
-before each source is loaded; the second allows every source on the Socrata MCP server, so they load without the form:
+The package is on npm. Either of these lines adds it. The first asks you before each source is loaded; the second
+allows every source on the Socrata MCP server, so they load without the form:
 
 ```
 claude mcp add civic-ai-tools -- npx -y civic-ai-tools-mcp
@@ -34,7 +34,7 @@ claude mcp add civic-ai-tools -- npx -y civic-ai-tools-mcp
 claude mcp add civic-ai-tools -- npx -y civic-ai-tools-mcp --allow server:socrata
 ```
 
-Until then, it runs from a local build. Node 22 or later. In a clone of this repository:
+It also runs from a local build. Node 22 or later. In a clone of this repository:
 
 ```
 npm ci
