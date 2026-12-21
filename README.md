@@ -53,8 +53,9 @@ server for the current project; put `--scope user` before the name to add it for
 - **After an approval,** a query goes to the Socrata MCP server at `socrata-mcp.civicaitools.org` (the default
   address), which sends it on to the Socrata portal the query names; a portal pack's queries go only to its one portal.
 - **What each states about logging:** the inventory states no logging facts for the Socrata MCP server or for the
-  portals; it leaves them to each operator's own statement. This release does not yet carry the Socrata MCP server
-  operator's statement; a later release carries it, and the approval form then shows it with the date it was read.
+  portals; it leaves them to each operator's own statement. This release carries the Socrata MCP server operator's
+  statement ([HOSTED.md](https://github.com/npstorey/socrata-mcp-server/blob/393a86dc3f9c7eaeaca567cf675dfa943c3e5eb6/HOSTED.md), read 2026-12-21): for the default address, the approval form quotes its sentence on
+  what the server logs, with the date it was read and the page. For a server set with `--server`, the form does not.
 - **What leaves your machine, and what the logs hold:** see [docs/privacy.md](docs/privacy.md). In short: the requests
   name this package and its version, no credential is read, the server writes no file, and its logs on stderr hold
   names, sizes and counts, never a question's text, an argument's value or a result's rows.

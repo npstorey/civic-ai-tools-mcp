@@ -2,7 +2,7 @@
 // the derived counts, the router build, the Socrata server's address, and the run's provenance line.
 import { readFileSync } from 'node:fs';
 import type { CivicManifestEntry, McpRegistryEnv } from '@typedstandards/civic-typed-router';
-import { INVENTORY_PATH, loadInventory, type LoadedInventory } from './inventory.js';
+import { checkSidecar, INVENTORY_PATH, loadInventory, type LoadedInventory } from './inventory.js';
 import { pinnedRouter, type RouterBuild, type RouterModule } from './router.js';
 import { DEFAULT_SERVER, type Settings } from './settings.js';
 import { provenanceLine, type InventoryCounts, type ProvenanceFacts } from './words.js';
@@ -65,6 +65,8 @@ export interface Catalog {
 export function createCatalog(settings: Settings, build: RouterBuild = pinnedRouter()): Catalog {
   const info = readPackageInfo();
   const loaded = loadInventory(settings.inventoryPath ?? INVENTORY_PATH, build.module);
+  // The carried file is checked against its sidecar; a file set with --inventory is marked instead.
+  if (settings.inventoryPath === undefined) checkSidecar(loaded.hash);
   const server = new URL(settings.server ?? DEFAULT_SERVER);
   const provenance: ProvenanceFacts = {
     inventoryId: loaded.inventory.id,

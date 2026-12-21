@@ -1,7 +1,7 @@
 // The statement shown at approval for the hosted Socrata server: its operator's published statement of what it keeps,
 // carried in the package with the address it was read at and the date it was read. The form shows it only when the
-// configured server is the host it was read for; otherwise, and while it is empty, the form names the host and what
-// the inventory states, and claims nothing more.
+// configured server is the host it was read for; otherwise the form names the host and what the inventory states, and
+// claims nothing more.
 
 export interface OperatorStatement {
   /** The host the statement is for, as `URL.host` writes it. */
@@ -14,8 +14,14 @@ export interface OperatorStatement {
   readonly readOn: string;
 }
 
-/** The hosted server's statement. Empty until its operator publishes one; a release that carries it fills this. */
-export const HOSTED_STATEMENT: OperatorStatement | undefined = undefined;
+/** The hosted server's statement: its operator's page (HOSTED.md in the server's repository, at the commit read), and
+ *  the opening sentence of its "What it logs" section, copied verbatim. */
+export const HOSTED_STATEMENT: OperatorStatement | undefined = {
+  host: 'socrata-mcp.civicaitools.org',
+  text: "The server writes one log line for each step of a request, and each line records the request's shape, never its text.",
+  url: 'https://github.com/npstorey/socrata-mcp-server/blob/393a86dc3f9c7eaeaca567cf675dfa943c3e5eb6/HOSTED.md',
+  readOn: '2026-12-21',
+};
 
 /** The statement for the server at `host`, when one is carried for that host. */
 export function statementFor(host: string, statement: OperatorStatement | undefined): OperatorStatement | undefined {
