@@ -2,7 +2,8 @@
 
 All notable changes to this package are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/).
+[Semantic Versioning](https://semver.org/). A release's heading is the version in square brackets, an em dash and the
+date, `## [0.1.0] — 2026-12-21`; `scripts/publish.mjs` checks that form.
 
 ## [Unreleased]
 
@@ -52,16 +53,36 @@ All notable changes to this package are recorded here. The format follows
   server's `skill-guidance` prompt in its local variant (`modality: "local"`): its base guidance with the overlay for
   local clients, not the web overlay. A pack's guidance is composed as for a run locked to its one portal, naming the
   pack's own tools.
-- A slot for the hosted server's operator statement, shown on the form for that host with its address and the date
-  it was read; empty in this release, so the form names the host and what the inventory states.
+- The hosted server's operator statement, shown on the form for that host with its address and the date it was read:
+  the opening sentence of the "What it logs" section of its page (HOSTED.md in the Socrata MCP server's repository,
+  pinned to a commit), read 2026-12-21. A form for a server set with `--server` names the host and what the inventory
+  states, and nothing more.
 - The README, for a person installing the server in Claude Code: the four tools, the inventory and its counts derived
   from the vendored file, the sentence that the directory's servers are not reached, two install lines (bare, and with
   `--allow server:socrata`) and the from-source form, beside who receives a query, the settings, and that answers carry
   no signed record yet. A test holds its counts to the derived ones, its install lines and its words.
 - `docs/privacy.md`: what leaves the machine, to whom and when, and what the logs hold, each claim naming the file that
-  holds it; a test fails if a file it names does not exist.
+  holds it; a test fails if a file it names does not exist. It says near the top that those files are in the source
+  repository at the release's tag.
 - The run's request count on stderr when the process ends: the total of requests sent to the Socrata server and the
   count per JSON-RPC method name, names and numbers only.
+- The check at startup of the inventory file this package carries: its canonical hash must be the one its `.sha256`
+  sidecar states. A mismatch, or a sidecar that cannot be read, refuses to start with one line on stderr, and sends
+  nothing. An inventory file set with `--inventory` is not checked against the package's sidecar; it is marked.
+- `scripts/publish.mjs`, the release script the owner runs from a detached worktree at the release's merge commit:
+  `--merged <sha>`, with `--dry-run` or `--readback-only`, and `--wait-seconds <n>` (600 by default). It publishes
+  nothing, and prints one line naming the failed check, unless the tree is clean, HEAD is the merged commit, the
+  registry read succeeds (a 404 is not on npm; any other answer that is not a package document stops the run), the
+  CHANGELOG opens with the version's heading dated today, `npm whoami` passes, the install, a clean build and the
+  tests pass, and the pack lists exactly the package's files. A version already on npm is read back, never published
+  again. After the publish it waits for the registry and reads back the version, the bin, the dependencies and the
+  integrity against the local pack; a wait that ends first exits 2 and says to re-run with `--readback-only`. Every
+  registry read bypasses caches. Last, it runs the published package (under `--dry-run`, the local pack) from a clean
+  temporary directory: the four tools and an unmarked startup line. It reads no credential.
+- The tarball's file list: `package.json`, the built `dist/` files, the inventory file and its sidecar, and the four
+  documents, exactly; a test runs `npm pack` on the built tree and compares, and the release script uses the same list.
+- Tests: the run's provenance line in every `describe_source` and `load_source` result, loaded and not, with the
+  release's defaults and with each of `--server`, `--inventory` and `--router` alone and all three together.
 - Tests: the tool words as a client reads them (the inventory, derived counts, the directory sentence), and a canary
   census: a string placed in a question, arguments and a result appears in no stderr line and no file written during a
   session through the built server, approved by `--allow` and by the form.
