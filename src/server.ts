@@ -10,6 +10,7 @@ import { callTool, RESULT_CUT_CHARS } from './call.js';
 import { createCatalog, type Catalog } from './catalog.js';
 import { endSessionOnExit, SocrataClient } from './client.js';
 import { describeSource } from './describe.js';
+import { SidecarError } from './inventory.js';
 import { FIND_TOP, findSources } from './find.js';
 import { loadSource, type LoadContext } from './load.js';
 import { byteSize, logConnection, logStartup, logTool } from './log.js';
@@ -157,7 +158,8 @@ export async function main(argv: readonly string[]): Promise<void> {
   try {
     catalog = createCatalog(settings, build);
   } catch (err) {
-    const message = err instanceof SettingsError ? err.message : SETTINGS.inventoryFailed(err instanceof Error ? err.message : String(err));
+    const message =
+      err instanceof SettingsError || err instanceof SidecarError ? err.message : SETTINGS.inventoryFailed(err instanceof Error ? err.message : String(err));
     process.stderr.write(`${message}\n`);
     process.exitCode = 2;
     return;

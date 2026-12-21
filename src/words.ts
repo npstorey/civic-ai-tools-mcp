@@ -125,6 +125,11 @@ export const SETTINGS = {
   unknown: (arg: string): string => `Unknown setting: ${arg}.`,
   repeated: (flag: string): string => `The setting ${flag} is given more than once.`,
   inventoryFailed: (reason: string): string => `The inventory file could not be loaded: ${reason}`,
+  /** The package's own inventory file, refused at startup when its canonical hash is not the one its sidecar states. */
+  sidecarMismatch: (sidecar: string, computed: string, stated: string): string =>
+    `The inventory file this package carries does not match its sidecar ${sidecar}: its canonical hash is ${computed}, and the sidecar states ${stated === '' ? 'nothing' : stated}. The server did not start, and sent nothing.`,
+  sidecarUnreadable: (sidecar: string, reason: string): string =>
+    `The sidecar ${sidecar} of the inventory file this package carries could not be read (${reason}). The server did not start, and sent nothing.`,
   routerFailed: (reason: string): string => `The router build set with --router could not be loaded: ${reason}`,
   serverNotAddress: 'The setting --server needs a full address, such as https://example.org/mcp.',
   serverScheme: 'The setting --server needs an https address; an http address is accepted only for this machine (localhost).',

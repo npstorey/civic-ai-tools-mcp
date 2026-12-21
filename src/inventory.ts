@@ -3,9 +3,40 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { CivicManifestEntry, CivicRouter, InventoryDocument } from '@typedstandards/civic-typed-router';
 import { pinnedRouter, type RouterModule } from './router.js';
+import { SETTINGS } from './words.js';
 
 /** The inventory file this package carries, beside `dist/`. */
 export const INVENTORY_PATH: string = fileURLToPath(new URL('../inventory/civic-inventory.json', import.meta.url));
+
+/** The sidecar beside the carried file: the canonical hash it states, as the hub's tag writes it. */
+export const SIDECAR_PATH: string = `${INVENTORY_PATH}.sha256`;
+
+/** The sidecar as the package names it, for the refusal's words. */
+const SIDECAR_NAME = 'inventory/civic-inventory.json.sha256';
+
+/** A carried inventory file whose canonical hash is not the one its sidecar states, or whose sidecar cannot be read. */
+export class SidecarError extends Error {
+  override readonly name = 'SidecarError';
+}
+
+/** Checks the carried inventory's canonical hash against its sidecar; throws a `SidecarError` with the refusal's one
+ *  line when the sidecar cannot be read or states another hash. */
+export function checkSidecar(hash: string, sidecar: string = SIDECAR_PATH): void {
+  let stated: string;
+  try {
+    stated = readFileSync(sidecar, 'utf8').trim();
+  } catch (err) {
+    const code = typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : 'unknown error';
+    throw new SidecarError(SETTINGS.sidecarUnreadable(SIDECAR_NAME, code));
+  }
+  if (stated !== hash) throw new SidecarError(SETTINGS.sidecarMismatch(SIDECAR_NAME, hash, oneLine(stated)));
+}
+
+/** A sidecar's text, cut to one line and to the length of a hash, for the refusal's words. */
+function oneLine(text: string): string {
+  const line = text.replace(/\s+/g, ' ');
+  return line.length > 64 ? `${line.slice(0, 64)}…` : line;
+}
 
 /** An inventory file loaded and built: what the four tools stand on. */
 export interface LoadedInventory {
