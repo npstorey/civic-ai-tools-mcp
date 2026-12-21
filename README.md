@@ -1,6 +1,85 @@
 # civic-ai-tools-mcp
 
-One MCP server for the civic-ai-tools inventory of civic data sources. Under construction: not yet published, and
-not yet usable from an AI client. Install instructions arrive with the first release.
+One MCP server that you add to Claude Code once. Through it, Claude Code searches the civic-ai-tools **inventory** of
+civic data sources, reads what a source is and who runs it, loads a source after you approve it, and calls that
+source's tools.
 
-Licence: MIT.
+## What it reaches
+
+The inventory is the machine-readable list of sources that the civic-ai-tools router loads; this package carries a copy
+of it. The inventory lists 100 entries. This server can call 93 of them: the Socrata MCP server and the 92 portal packs
+over it, each pack fixed to one Socrata portal (and, for some, one dataset in it). The inventory's other 7 entries are
+not callable in this version, and the search does not return them. The servers in the civic-ai-tools directory, a
+separate list that is not part of the inventory, are not reached by this server.
+
+Four tools, always the same four:
+
+- `find_source`: searches the inventory's callable entries and returns up to ten, each with its alias and one line.
+  Contacts no source.
+- `describe_source`: an entry's facts from the inventory: what it covers, where it runs, who receives a call's
+  arguments and what each states about logging. Contacts no source.
+- `load_source`: asks you first, then loads the source: its guidance and its tools' schemas.
+- `call_tool`: calls one tool of a loaded source.
+
+## Install in Claude Code
+
+The package is not yet published. From its first release on npm, either of these lines adds it. The first asks you
+before each source is loaded; the second allows every source on the Socrata MCP server, so they load without the form:
+
+```
+claude mcp add civic-ai-tools -- npx -y civic-ai-tools-mcp
+```
+
+```
+claude mcp add civic-ai-tools -- npx -y civic-ai-tools-mcp --allow server:socrata
+```
+
+Until then, it runs from a local build. Node 22 or later. In a clone of this repository:
+
+```
+npm ci
+npm run build
+claude mcp add civic-ai-tools -- node "$PWD"/dist/server.js
+```
+
+Add `--allow server:socrata` at the end of that last line to allow the Socrata sources. `claude mcp add` adds the
+server for the current project; put `--scope user` before the name to add it for every project.
+
+### Who receives a query
+
+- **Nothing is sent before an approval.** `find_source` and `describe_source` read only the inventory file this
+  package carries. `load_source` sends nothing until you accept its form, or until an `--allow` line in this server's
+  arguments allows the source. A decline, a closed form or no answer within 60 seconds sends nothing.
+- **After an approval,** a query goes to the Socrata MCP server at `socrata-mcp.civicaitools.org` (the default
+  address), which sends it on to the Socrata portal the query names; a portal pack's queries go only to its one portal.
+- **What each states about logging:** the inventory states no logging facts for the Socrata MCP server or for the
+  portals; it leaves them to each operator's own statement. This release does not yet carry the Socrata MCP server
+  operator's statement; a later release carries it, and the approval form then shows it with the date it was read.
+- **What leaves your machine, and what the logs hold:** see [docs/privacy.md](docs/privacy.md). In short: the requests
+  name this package and its version, no credential is read, the server writes no file, and its logs on stderr hold
+  names, sizes and counts, never a question's text, an argument's value or a result's rows.
+
+### Settings
+
+Each goes after the command, as in the install lines above:
+
+- `--allow <alias>` loads that source without the form; `--allow server:<alias>` does so for every source on that
+  server. Repeatable. A value the inventory does not hold is refused at startup.
+- `--server <address>`: a Socrata MCP server of your own, in place of the default address.
+- `--inventory <path>`: an inventory file of your own, in place of the one this package carries.
+- `--router <path>`: another build of the civic-ai-tools router, in place of the pinned one.
+
+A setting that is not the release's default is marked in the startup line on stderr and in every `describe_source` and
+`load_source` result.
+
+## No signed record
+
+Answers through this server carry no signed record yet. Answers on the civic-ai-tools website carry one.
+
+## Clients
+
+Tested in Claude Code, and documented here for Claude Code only.
+
+## Licence
+
+MIT; see [LICENSE](LICENSE).

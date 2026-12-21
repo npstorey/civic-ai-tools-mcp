@@ -30,7 +30,7 @@ All notable changes to this package are recorded here. The format follows
   call, and the refusal names the difference.
 - call_tool's work, for the tool that a later change registers: the exposed name `<alias>__<tool>` resolved through the
   router's map, a call to a source not loaded refused with a line naming `load_source`, a pack's portal (and dataset)
-  filled when omitted (a bare dataset id in a fetch becomes `dataset:<portal>:<id>`) and a call outside them refused, and a result over 50,000 characters cut by rows with the kept
+  filled when omitted and a call outside them refused, and a result over 50,000 characters cut by rows with the kept
   count stated.
 - The `--server <address>` and `--router <path>` settings. The provenance line names the Socrata server's address,
   and marks each of the inventory, router and server when it is not the release's default.
@@ -54,7 +54,47 @@ All notable changes to this package are recorded here. The format follows
   pack's own tools.
 - A slot for the hosted server's operator statement, shown on the form for that host with its address and the date
   it was read; empty in this release, so the form names the host and what the inventory states.
+- The README, for a person installing the server in Claude Code: the four tools, the inventory and its counts derived
+  from the vendored file, the sentence that the directory's servers are not reached, two install lines (bare, and with
+  `--allow server:socrata`) and the from-source form, beside who receives a query, the settings, and that answers carry
+  no signed record yet. A test holds its counts to the derived ones, its install lines and its words.
+- `docs/privacy.md`: what leaves the machine, to whom and when, and what the logs hold, each claim naming the file that
+  holds it; a test fails if a file it names does not exist.
+- The run's request count on stderr when the process ends: the total of requests sent to the Socrata server and the
+  count per JSON-RPC method name, names and numbers only.
+- Tests: the tool words as a client reads them (the inventory, derived counts, the directory sentence), and a canary
+  census: a string placed in a question, arguments and a result appears in no stderr line and no file written during a
+  session through the built server, approved by `--allow` and by the form.
 
 ### Changed
 
 - Node 22 or later.
+- A pack's portal rule in the load result names its one portal, and its one dataset for a pack that reads one; what a
+  call that leaves them out is given; and that a call naming another portal or another dataset is refused and not
+  sent. The pack guidance's opening names the dataset too.
+- The load result's no-record sentence says answers through this server carry no signed record yet, and the
+  civic-ai-tools website's answers do.
+- A portal pack sends a fetch identifier only in a form the Socrata server reads on the pack's portal, and only as
+  written: `dataset:<portal>:<dataset id>`, `record:<portal>:<dataset id>:<row id>`, or a bare dataset id, which is
+  sent as `dataset:<portal>:<dataset id>`. Surrounding spaces are removed. Any other identifier is refused unsent,
+  with a sentence naming the three forms.
+- A pack that reads one dataset sends `get_data` only with type `metadata`, `query` or `metrics`. A catalog search,
+  which covers the whole portal, is refused unsent, with a sentence naming the base server's catalog search; any
+  other type is refused unsent.
+- A call the Socrata server refuses with a JSON-RPC error gives the model the server's message: control characters
+  made spaces, cut at 300 characters, never logged; the call is not sent again.
+- When the Socrata server's guidance cannot be read, the load result names the guidance it carries as the router's
+  built-in guidance, in its heading and in a pack's guidance opening.
+- Every `describe_source` and `load_source` result ends with the run's provenance line, as its own paragraph:
+  the outcomes that load nothing, and the approval form in both eras.
+- `find_source` reads an entry's first sentence as the approval form does: an abbreviation such as "U.S." ends no
+  sentence.
+- A result is said to be cut only when rows were dropped. A JSON result with rows that fits once written with less
+  spacing keeps every row, with a sentence saying so. `call_tool`'s description names both cuts: by rows for JSON
+  with rows, by characters for any other text.
+- `docs/privacy.md` names the cancel notice the MCP client library sends for a call still in flight when the process
+  ends: that request's id and a reason, and none of the call's arguments.
+- Tests: the canary census also runs in the 2026-07-28 era and on a call that fails (HTTP status 500, and a refusal
+  whose message holds the canary); the scaffold test reads every Node network, name-resolution and process module, the
+  WebSocket and EventSource globals and every use of `fetch`; the README's and `docs/privacy.md`'s result count and
+  form bound are held to the code.

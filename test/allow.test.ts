@@ -54,7 +54,7 @@ test('AC7: --allow <alias> loads that source over stdio with no form; another so
     const sent = stub.requests.length;
     const other = await b.load(OTHER_PACK);
     const name = createCatalog({}).byAlias.get(SERVER)?.displayName ?? '';
-    assert.equal(other.text, LOAD.needsAllow(OTHER_PACK, { alias: SERVER, name }));
+    assert.equal(other.text, `${LOAD.needsAllow(OTHER_PACK, { alias: SERVER, name })}\n\n${createCatalog({ server: stub.url }).provenanceLine}`);
     assert.ok(other.text.includes(`--allow ${OTHER_PACK}`) && other.text.includes(`--allow server:${SERVER}`), other.text);
     assert.equal(stub.requests.length, sent, 'nothing sent for the source not allowed');
     assert.ok(b.stderr().includes(SETTINGS.allowed([PACK])), b.stderr());

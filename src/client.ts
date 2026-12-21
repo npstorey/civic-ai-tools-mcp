@@ -12,12 +12,15 @@
 // - Each request has a time limit, `CALL_TIME_LIMIT_MS`, counted from its send, longer than the server's own
 //   budget for a call. On expiry the request is stopped and the call fails with a sentence from words.ts.
 // - No request is sent again: no retry, no stream reconnection. An HTTP 429 becomes a sentence for the model.
+// - A JSON-RPC error the server answers (its refusal of a call) becomes a sentence that carries the server's message,
+//   cut to `REFUSAL_MESSAGE_MAX_CHARS` with control characters removed. The message goes to the model only, never
+//   to a log line.
 // - It ends its session at the server (an HTTP DELETE with the session's id) on `close()`, and when the process's
 //   stdin closes or the process receives SIGINT or SIGTERM (`endSessionOnExit`).
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { Client, ProtocolError, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { ObservedBase } from '@typedstandards/civic-typed-router';
-import { logUpstream, type HttpMethod, type RpcName } from './log.js';
+import { logRequestTotals, logUpstream, type HttpMethod, type RpcName } from './log.js';
 import { CLIENT } from './words.js';
 
 /** Requests in flight at once from this process, at most. */
@@ -26,6 +29,8 @@ export const MAX_IN_FLIGHT = 4;
 export const CALL_TIME_LIMIT_MS = 45_000;
 /** The time limit of the session's end at exit. */
 export const CLOSE_TIME_LIMIT_MS = 5_000;
+/** The most characters of a server's refusal message that reach the model. */
+export const REFUSAL_MESSAGE_MAX_CHARS = 300;
 
 /** One request as sent: its HTTP method, its JSON-RPC method, the status it got (0 when none), and its time to the
  *  end of its response body. */
@@ -53,7 +58,7 @@ export interface SocrataClientOptions {
 }
 
 /** Why a call has no result. */
-export type ClientFailure = 'time-limit' | 'busy' | 'budget' | 'closed' | 'http' | 'unreachable';
+export type ClientFailure = 'time-limit' | 'busy' | 'budget' | 'closed' | 'http' | 'refused' | 'unreachable';
 
 /** A call that has no result: its kind and the sentence for the model. */
 export class ClientError extends Error {
@@ -363,6 +368,7 @@ export class SocrataClient {
     }
     const status = httpStatusOf(err);
     if (status !== undefined) return new ClientError('http', CLIENT.http(status));
+    if (err instanceof ProtocolError) return new ClientError('refused', CLIENT.refused(refusalMessage(err.message)));
     return new ClientError('unreachable', CLIENT.unreachable);
   }
 
@@ -437,6 +443,13 @@ export class SocrataClient {
   }
 }
 
+/** A server's refusal message as the model reads it: control characters replaced by a space, runs of space made
+ *  one, and cut to `REFUSAL_MESSAGE_MAX_CHARS`. */
+export function refusalMessage(message: string): string {
+  const clean = message.replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').replace(/ {2,}/g, ' ').trim();
+  return clean.length <= REFUSAL_MESSAGE_MAX_CHARS ? clean : `${clean.slice(0, REFUSAL_MESSAGE_MAX_CHARS).trimEnd()}…`;
+}
+
 /** The HTTP status an SDK error carries, if any. */
 function httpStatusOf(err: unknown): number | undefined {
   if (typeof err !== 'object' || err === null) return undefined;
@@ -447,15 +460,18 @@ function httpStatusOf(err: unknown): number | undefined {
 
 /**
  * Ends the client's session when the process ends: when stdin closes (the host closed the connection), and on
- * SIGINT or SIGTERM. After the session's end, a signal is raised again with its default action, so the process
- * exits as the signal asks.
+ * SIGINT or SIGTERM. Once the session's end is done, the run's request count is logged (`logRequestTotals`). After
+ * that, a signal is raised again with its default action, so the process exits as the signal asks.
  */
 export function endSessionOnExit(client: Pick<SocrataClient, 'close'>, stdin: NodeJS.ReadableStream = process.stdin): void {
   let ending = false;
   const end = (then: () => void): void => {
     if (ending) return;
     ending = true;
-    void client.close().finally(then);
+    void client.close().finally(() => {
+      logRequestTotals();
+      then();
+    });
   };
   stdin.once('end', () => end(() => undefined));
   stdin.once('close', () => end(() => undefined));

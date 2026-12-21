@@ -105,7 +105,8 @@ export const NOT_DEFAULT_ROUTER = "[not the release's default router]";
 export const NOT_DEFAULT_ROUTER_SET = "[not the release's default: a router build set with --router]";
 export const NOT_DEFAULT_SERVER = "[not the release's default: a server address set with --server]";
 
-/** The run's provenance: the startup line on stderr and the last line of every describe_source result. */
+/** The run's provenance: the startup line on stderr, the last line of every describe_source result, and a line of every
+ *  load_source result and of the approval form. */
 export function provenanceLine(p: ProvenanceFacts): string {
   const inventoryMark = p.inventoryIsDefault ? '' : ` ${NOT_DEFAULT_INVENTORY}`;
   const routerMark = p.routerIsDefault ? '' : ` ${p.routerFromSetting ? NOT_DEFAULT_ROUTER_SET : NOT_DEFAULT_ROUTER}`;
@@ -149,6 +150,10 @@ export const CLIENT = {
   closed: 'This server is ending its connection to the Socrata server, so the call was not sent.',
   http: (status: number): string => `The Socrata server answered with HTTP status ${status}, so the call has no result; it was not sent again.`,
   unreachable: 'The Socrata server could not be reached, so the call has no result; it was not sent again.',
+  refused: (message: string): string =>
+    message === ''
+      ? 'The Socrata server refused the call and gave no reason, so the call has no result; it was not sent again.'
+      : `The Socrata server refused the call: ${message}${/[.!?…]$/.test(message) ? '' : '.'} The call has no result; it was not sent again.`,
 } as const;
 
 /** call_tool's sentences. Each refusal says that nothing was sent. */
@@ -165,7 +170,10 @@ export const CALL = {
     `This call names a portal, dataset or identifier outside what its source reads, so it was not sent. The source reads only the portal ${portal}` +
     (dataset === undefined ? '.' : `, and in it only the dataset ${dataset}.`),
   fetchForms: (portal: string): string =>
-    `A fetch identifier names the portal: dataset:${portal}:<dataset id>, or record:${portal}:<dataset id>:<row id>.`,
+    `A fetch identifier is sent only in one of these forms: dataset:${portal}:<dataset id>, record:${portal}:<dataset id>:<row id>, or a bare dataset id, which is read on ${portal}.`,
+  catalogRefused: (portal: string, dataset: string, baseAlias: string): string =>
+    `This source reads only the dataset ${dataset} in the portal ${portal}, and a catalog search covers the whole portal, so the call was not sent. ` +
+    `The catalog search of the base server, ${baseAlias}, covers the portal; load_source asks the person before ${baseAlias} is loaded.`,
   pinsDiffer: (host: string, differences: readonly string[]): string =>
     `The Socrata server at ${host} differs from the server this source was checked against, so the call was not sent. Differences: ${differences.join('; ')}.`,
   pinDifference: (member: string, pinned: string, observed: string | undefined): string =>
@@ -173,6 +181,8 @@ export const CALL = {
   noPins: 'This source states no pins to check its server against, so the call was not sent.',
   cutRows: (kept: number, total: number, limit: string): string =>
     `This result was cut to its first ${kept} of ${total} rows, to stay within ${limit} characters. The fields beside the rows are the server's, for the whole answer. For more rows, ask for fewer columns, or page with offset.`,
+  reformatted: (limit: string): string =>
+    `This result keeps every row; it was written again with less spacing to stay within ${limit} characters.`,
   cutCharacters: (limit: string): string =>
     `This result was cut at ${limit} characters, so it ends mid-way and is not complete. Ask for fewer rows or fewer columns.`,
 } as const;
@@ -196,7 +206,7 @@ export const CALL_TOOL = {
     'Call one tool of a source that load_source loaded. "name" is the tool\'s full name as load_source listed it (<alias>__<tool>); ' +
     '"arguments" are that tool\'s arguments, as its schema in the load_source result states them. ' +
     'A call to a source that is not loaded, or outside the one portal a portal pack reads, is refused before anything is sent. ' +
-    `A result over ${limit} characters is cut by rows, and the result says so.`,
+    `A result over ${limit} characters is made to fit, and the result says so: JSON with rows is cut by rows, and any other text is cut by characters.`,
   name: "The tool's full name, <alias>__<tool>, as load_source listed it.",
   arguments: "The tool's arguments, as its schema in the load_source result states them.",
 } as const;
@@ -249,14 +259,20 @@ export const LOAD = {
     'A setting added there applies each time the app starts this server. Tell the person this, and in your answer say what could not be checked without it.',
   failed: (alias: string, sentence: string): string => `${alias} was not loaded. ${sentence}`,
   portalRule: (portal: string, dataset: string | undefined): string =>
-    `This source reads one portal, ${portal}` +
-    (dataset === undefined ? '' : `, and in it only the dataset ${dataset}`) +
-    ': call_tool fills the portal in when a call leaves it out, and refuses a call that names another.',
+    dataset === undefined
+      ? `This source reads one portal, ${portal}. call_tool fills the portal in when a call leaves it out, and refuses a call that names another portal: such a call is not sent.`
+      : `This source reads one portal, ${portal}, and one dataset in it, ${dataset}. call_tool fills the portal and the dataset in when a call leaves them out, and refuses a call that names another portal or another dataset: such a call is not sent.`,
   citation: (citation: string): string => `Cite results by ${citation}.`,
-  noRecord: 'Answers through this server carry no signed record.',
+  noRecord: 'Answers through this server carry no signed record yet. Answers on the civic-ai-tools website carry one.',
   guidanceHeading: (alias: string): string => `GUIDANCE for ${alias}, from the Socrata server (read it before calling):`,
-  packGuidanceIntro: (portal: string): string =>
-    `The Socrata server's guidance below is written for every Socrata portal. This source reads only ${portal}: the section ONE SOCRATA PORTAL ONLY at its end says what of it does not apply here.`,
+  /** The heading when the Socrata server's guidance could not be read and the router's built-in text stands in. */
+  guidanceHeadingBuiltIn: (alias: string): string =>
+    `GUIDANCE for ${alias}: the router's built-in guidance, because the Socrata server's guidance could not be read (read it before calling):`,
+  packGuidanceIntro: (portal: string, dataset: string | undefined, fromServer = true): string =>
+    `${fromServer ? "The Socrata server's guidance" : 'The guidance'} below is written for every Socrata portal. This source reads only ${portal}` +
+    (dataset === undefined ? '' : `, and in it only the dataset ${dataset}`) +
+    ': the section ONE SOCRATA PORTAL ONLY at its end says what of it does not apply here' +
+    (dataset === undefined ? '.' : ', and what it says of other datasets does not apply either.'),
   toolsHeading: 'TOOLS you can now call through call_tool:',
   schemasHeading: 'TOOL SCHEMAS (JSON, one per tool):',
 } as const;

@@ -1,15 +1,11 @@
-// find_source: the router's search over the callable entries.
+// find_source: the router's search over the callable entries. Each entry's line is its description's first sentence,
+// read by the one `firstSentence` the approval form uses (src/approval.ts).
+import { firstSentence } from './approval.js';
 import type { Catalog } from './catalog.js';
 import { FIND_RESULT } from './words.js';
 
 /** How many entries a search returns at most. */
 export const FIND_TOP = 10;
-
-/** The first sentence of a description: a sentence ends at a full stop followed by a space. */
-export function firstSentence(text: string): string {
-  const m = /^.*?\.(?=\s)/s.exec(text);
-  return (m?.[0] ?? text).trim();
-}
 
 export interface FindOutcome {
   readonly text: string;

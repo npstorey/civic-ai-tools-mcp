@@ -50,8 +50,9 @@ The workflow reads no secret: never add a `secrets.` reference. Run `npm ci` bef
   from the vendored file. `test/scaffold.test.ts` refuses the current counts as literals in `src/`.
 - **The inventory is vendored, byte-equal to a hub tag.** `inventory/civic-inventory.json` and its `.sha256` sidecar
   come from the hub tag `civic-inventory/<version>` unchanged; a new version arrives as its own pull request that
-  replaces both files, the stated hash in `test/inventory.test.ts` and `test/provenance.test.ts`, and the golden
-  files under `test/golden/`. Never edit the file by hand.
+  replaces both files, the stated hash in `test/inventory.test.ts` and `test/provenance.test.ts`, the golden
+  files under `test/golden/`, and the counts in `README.md`, which are written as text and held to the derived ones
+  by `test/readme.test.ts`. Never edit the file by hand.
 - **Network code lives only in `src/client.ts`.** It alone imports the MCP client package
   (`@modelcontextprotocol/client`) and makes requests, to the one configured Socrata server; the rest of `src/`
   imports the MCP server package and no other. `test/scaffold.test.ts` holds that line, `test/outbound.test.ts`

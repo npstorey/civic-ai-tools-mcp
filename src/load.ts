@@ -1,7 +1,8 @@
 // load_source's work: the approval step (src/approval.ts), then, once approved, the pins check at first contact and
 // the source's guidance from the Socrata server, and the result: plain prose (what was loaded, how it was approved,
 // a pack's portal rule, the citation, the run's provenance line, the guidance), then the tools' full names, then
-// their schemas. A source already loaded is named and nothing is sent.
+// their schemas. A source already loaded is named and nothing is sent. Every result ends with, or carries, the run's
+// provenance line.
 //
 // The guidance is the Socrata server's skill-guidance prompt in its local variant (modality "local"), where the router
 // asks for the web one. A pack's guidance is composed as the website composes it for a run locked to one portal: the Socrata server's
@@ -72,7 +73,7 @@ export async function composeGuidance(ctx: LoadContext, entry: CivicManifestEntr
   const view = packView(catalog, entry, base);
   const block = await base.guidance.fetchText(guidance, view);
   const lock = catalog.router.portalLockSectionFor(portal, [], view);
-  const composed = [LOAD.packGuidanceIntro(portal), block, lock].join('\n\n');
+  const composed = [LOAD.packGuidanceIntro(portal, packFilterOf(entry)?.datasetId, fetched), block, lock].join('\n\n');
   return { text: composed.split('\n').filter((line) => !line.includes(NOT_OFFERED)).join('\n'), fetched };
 }
 
@@ -91,8 +92,10 @@ function approvedWords(ctx: LoadContext, entry: CivicManifestEntry, by: Approved
   }
 }
 
-/** The load result's text, once the source is approved, its server checked and its guidance read. */
-function loadedText(ctx: LoadContext, entry: CivicManifestEntry, by: ApprovedBy, guidance: string): string {
+/** The load result's text, once the source is approved, its server checked and its guidance read. The guidance's
+ *  heading says whose it is: the Socrata server's when it was read, else the router's built-in text, which the router
+ *  gives when the server's guidance request fails. */
+function loadedText(ctx: LoadContext, entry: CivicManifestEntry, by: ApprovedBy, guidance: { text: string; fetched: boolean }): string {
   const { catalog } = ctx;
   const tools = catalog.router.entryToolsInView(entry, catalog.loaded.router.aliasedView);
   const filter = packFilterOf(entry);
@@ -105,7 +108,7 @@ function loadedText(ctx: LoadContext, entry: CivicManifestEntry, by: ApprovedBy,
   ];
   return [
     prose.join('\n'),
-    `${LOAD.guidanceHeading(entry.alias)}\n\n${guidance}`,
+    `${guidance.fetched ? LOAD.guidanceHeading(entry.alias) : LOAD.guidanceHeadingBuiltIn(entry.alias)}\n\n${guidance.text}`,
     `${LOAD.toolsHeading}\n${tools.map((t) => `- ${t.function.name}`).join('\n')}`,
     `${LOAD.schemasHeading}\n${tools.map((t) => `${t.function.name}:\n${JSON.stringify(t)}`).join('\n\n')}`,
   ].join('\n\n');
@@ -124,9 +127,12 @@ export async function loadSource(
     return result;
   };
   const { catalog } = ctx;
+  // Every outcome but the load ends with the run's provenance line, as its own paragraph; the loaded result carries it
+  // in its prose, and the form (the `ask` outcome) ends with it (src/approval.ts).
+  const outcome = (t: string, isError = false): CallToolResult => text(`${t}\n\n${catalog.provenanceLine}`, isError);
   const entry = typeof alias === 'string' ? catalog.byAlias.get(alias) : undefined;
-  if (entry === undefined) return done('unknown-alias', text(LOAD.unknownAlias));
-  if (ctx.state.loaded.has(entry.alias)) return done('already-loaded', text(LOAD.alreadyLoaded(entry.alias)));
+  if (entry === undefined) return done('unknown-alias', outcome(LOAD.unknownAlias));
+  if (ctx.state.loaded.has(entry.alias)) return done('already-loaded', outcome(LOAD.alreadyLoaded(entry.alias)));
 
   const approval = await approve(catalog, ctx.approvals, entry, connection, request);
   const server = serverOf(catalog, entry);
@@ -135,26 +141,26 @@ export async function loadSource(
       return done('asked', approval.result);
     case 'declined': {
       const base = entry.base === undefined || server === undefined ? undefined : { alias: server.alias, name: server.displayName };
-      return done('declined', text(LOAD.declined(entry.alias, base)));
+      return done('declined', outcome(LOAD.declined(entry.alias, base)));
     }
     case 'cancelled':
-      return done('cancelled', text(LOAD.cancelled(entry.alias)));
+      return done('cancelled', outcome(LOAD.cancelled(entry.alias)));
     case 'no-answer':
-      return done('no-answer', text(LOAD.noAnswer(entry.alias, ctx.approvals.boundSeconds)));
+      return done('no-answer', outcome(LOAD.noAnswer(entry.alias, ctx.approvals.boundSeconds)));
     case 'needs-allow':
-      return done('needs-allow', text(LOAD.needsAllow(entry.alias, { alias: server?.alias ?? entry.alias, name: server?.displayName ?? entry.displayName })));
+      return done('needs-allow', outcome(LOAD.needsAllow(entry.alias, { alias: server?.alias ?? entry.alias, name: server?.displayName ?? entry.displayName })));
     case 'approved':
       break;
   }
 
   try {
     const differs = await pinsRefusal(ctx, entry);
-    if (differs !== undefined) return done('failed', text(LOAD.failed(entry.alias, differs), true), { pinsDiffer: true });
+    if (differs !== undefined) return done('failed', outcome(LOAD.failed(entry.alias, differs), true), { pinsDiffer: true });
     const guidance = await composeGuidance(ctx, entry);
     ctx.state.loaded.add(entry.alias);
-    return done('loaded', text(loadedText(ctx, entry, approval.by, guidance.text)), { guidanceFetched: guidance.fetched, guidanceBytes: byteSize(guidance.text) });
+    return done('loaded', text(loadedText(ctx, entry, approval.by, guidance)), { guidanceFetched: guidance.fetched, guidanceBytes: byteSize(guidance.text) });
   } catch (err) {
-    if (err instanceof ClientError) return done('failed', text(LOAD.failed(entry.alias, err.sentence), true));
+    if (err instanceof ClientError) return done('failed', outcome(LOAD.failed(entry.alias, err.sentence), true));
     throw err;
   }
 }

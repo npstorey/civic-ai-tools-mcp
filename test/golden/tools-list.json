@@ -74,7 +74,7 @@
     {
       "name": "call_tool",
       "title": "Call a loaded source's tool",
-      "description": "Call one tool of a source that load_source loaded. \"name\" is the tool's full name as load_source listed it (<alias>__<tool>); \"arguments\" are that tool's arguments, as its schema in the load_source result states them. A call to a source that is not loaded, or outside the one portal a portal pack reads, is refused before anything is sent. A result over 50,000 characters is cut by rows, and the result says so.",
+      "description": "Call one tool of a source that load_source loaded. \"name\" is the tool's full name as load_source listed it (<alias>__<tool>); \"arguments\" are that tool's arguments, as its schema in the load_source result states them. A call to a source that is not loaded, or outside the one portal a portal pack reads, is refused before anything is sent. A result over 50,000 characters is made to fit, and the result says so: JSON with rows is cut by rows, and any other text is cut by characters.",
       "inputSchema": {
         "type": "object",
         "properties": {
