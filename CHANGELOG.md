@@ -15,6 +15,8 @@ date, `## [0.1.0] — 2026-12-21`; `scripts/publish.mjs` checks that form.
 - "The Socrata server refused the call" is said only of a refusal the server sent (#11). An error the MCP SDK makes on
   this machine has its own sentence: one when the server answered and the answer was rejected here, one when the call
   was not sent.
+- A call in flight when the connection closes says that it was sent, that no answer came back and that it was not sent
+  again (#12). A call not yet sent when closing begins is not sent, and keeps its sentence.
 
 ## [0.1.0] — 2026-12-21
 

@@ -18,6 +18,8 @@
 // - An error the SDK makes on this machine (an answer that fails the tool's output schema, a schema it cannot use) has
 //   the same class as the server's refusal, so the two are told apart by what arrived: a refusal is a JSON-RPC error
 //   message from the server, noted on the call it answers. An error with no such message gets its own sentence.
+// - When the connection closes, a call that was sent and not answered says so; a call not yet sent is not sent, and says
+//   that.
 // - It ends its session at the server (an HTTP DELETE with the session's id) on `close()`, and when the process's
 //   stdin closes or the process receives SIGINT or SIGTERM (`endSessionOnExit`).
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -61,7 +63,7 @@ export interface SocrataClientOptions {
 }
 
 /** Why a call has no result. */
-export type ClientFailure = 'time-limit' | 'busy' | 'budget' | 'closed' | 'http' | 'refused' | 'local' | 'unreachable';
+export type ClientFailure = 'time-limit' | 'busy' | 'budget' | 'closed' | 'closed-in-flight' | 'http' | 'refused' | 'local' | 'unreachable';
 
 /** A call that has no result: its kind and the sentence for the model. */
 export class ClientError extends Error {
@@ -317,6 +319,8 @@ export class SocrataClient {
   /** Runs `fn` as `call`: its requests carry the call's controller, which their time limit or a 429 ends. A protocol
    *  error the server did not send leaves as `MadeLocally`. */
   private async within<T>(call: CallScope, fn: () => Promise<T>): Promise<T> {
+    // Closing may have begun while the call waited for its connection.
+    if (this.closing !== undefined) throw new Closing();
     this.active.add(call.controller);
     try {
       return await this.scope.run(call, fn);
@@ -392,7 +396,9 @@ export class SocrataClient {
       if (r instanceof TimeLimitReached) return new ClientError('time-limit', CLIENT.timeLimit(Math.ceil(this.timeLimitMs / 1000)));
       if (r instanceof ServerBusy) return new ClientError('busy', CLIENT.busy(r.retryAfterSeconds));
       if (r instanceof BudgetReached) return new ClientError('budget', CLIENT.budget(this.maxRequests));
-      if (r instanceof Closing) return new ClientError('closed', CLIENT.closed);
+      if (r instanceof Closing) {
+        return call.sent ? new ClientError('closed-in-flight', CLIENT.closedInFlight) : new ClientError('closed', CLIENT.closed);
+      }
       if (r instanceof MadeLocally) return new ClientError('local', call.sent ? CLIENT.answerRejected : CLIENT.stoppedUnsent);
     }
     const status = httpStatusOf(err);

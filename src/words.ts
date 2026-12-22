@@ -152,7 +152,11 @@ export const CLIENT = {
       ? ' The server gave no time to wait before the next request.'
       : ` The server asked that the next request wait ${retryAfterSeconds} ${retryAfterSeconds === 1 ? 'second' : 'seconds'}.`),
   budget: (max: number): string => `This run's limit of ${max} requests to the Socrata server is reached, so the call was not sent.`,
+  /** A call not sent: made after closing began, or still waiting to be sent when it did. */
   closed: 'This server is ending its connection to the Socrata server, so the call was not sent.',
+  /** A call that was sent, and not answered when the connection closed. */
+  closedInFlight:
+    'This server ended its connection to the Socrata server while the call was in flight: the call was sent, no answer came back, and it was not sent again.',
   http: (status: number): string => `The Socrata server answered with HTTP status ${status}, so the call has no result; it was not sent again.`,
   /** An answer the MCP SDK did not accept on this machine, such as one that fails the tool's output schema. */
   answerRejected:
