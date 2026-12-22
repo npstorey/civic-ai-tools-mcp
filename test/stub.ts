@@ -24,6 +24,12 @@ export type CallReply =
   | { readonly kind: 'error'; readonly code: number; readonly message: string; readonly status?: number }
   | { readonly kind: 'silent' };
 
+/** An answer on HTTP 200 as the bytes given: `body` gets the request's id. JSON by default. */
+export interface RawReply {
+  readonly contentType?: string;
+  readonly body: (id: unknown) => string;
+}
+
 export interface StubOptions {
   /** The tools/list tools; the captured list by default. */
   readonly tools?: readonly unknown[];
@@ -31,6 +37,8 @@ export interface StubOptions {
   readonly call?: (params: Record<string, unknown>) => CallReply;
   /** The prompts/get result; by default the skill guidance in the variant the request's `modality` names. */
   readonly prompt?: Record<string, unknown>;
+  /** Answers given in place of the stub's own, by JSON-RPC method. */
+  readonly raw?: Readonly<Record<string, RawReply>>;
 }
 
 export interface Stub {
@@ -141,6 +149,12 @@ export async function startStub(options: StubOptions = {}): Promise<Stub> {
         res.writeHead(200, { 'content-type': 'application/json', 'mcp-session-id': SESSION_ID });
         res.end(JSON.stringify({ jsonrpc: '2.0', id, result }));
       };
+      const raw = options.raw?.[rpc];
+      if (raw !== undefined) {
+        res.writeHead(200, { 'content-type': raw.contentType ?? 'application/json', 'mcp-session-id': SESSION_ID });
+        res.end(raw.body(id));
+        return;
+      }
       switch (rpc) {
         case 'initialize':
           json({

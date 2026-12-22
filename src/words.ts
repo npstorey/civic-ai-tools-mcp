@@ -158,9 +158,13 @@ export const CLIENT = {
   closedInFlight:
     'This server ended its connection to the Socrata server while the call was in flight: the call was sent, no answer came back, and it was not sent again.',
   http: (status: number): string => `The Socrata server answered with HTTP status ${status}, so the call has no result; it was not sent again.`,
-  /** An answer the MCP SDK did not accept on this machine, such as one that fails the tool's output schema. */
+  /** An answer to the call that the MCP SDK did not accept on this machine, such as one that fails the tool's output schema
+   *  or is not a JSON-RPC message. */
   answerRejected:
     'The Socrata server answered the call, but the MCP client on this machine rejected the answer, so the call has no result; it was not sent again.',
+  /** The same of an answer to the handshake or the tool list, which come before the call. */
+  contactRejected:
+    'The Socrata server answered, but the MCP client on this machine rejected the answer while opening the connection, so the call was not sent.',
   /** An error the MCP SDK made on this machine before the call was sent, such as an output schema it cannot use. */
   stoppedUnsent: 'The MCP client on this machine stopped the call with an error of its own, so the call was not sent.',
   unreachable: 'The Socrata server could not be reached, so the call has no result; it was not sent again.',

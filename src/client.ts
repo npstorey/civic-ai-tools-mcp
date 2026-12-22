@@ -18,12 +18,15 @@
 // - An error the SDK makes on this machine (an answer that fails the tool's output schema, a schema it cannot use) has
 //   the same class as the server's refusal, so the two are told apart by what arrived: a refusal is a JSON-RPC error
 //   message from the server, noted on the call it answers. An error with no such message gets its own sentence.
+// - "Could not be reached" is not said of a server whose answer the SDK read and could not use: a result that does not
+//   match its method, a JSON body that is not a JSON-RPC message, or another content type. The sentence says that the
+//   server answered.
 // - When the connection closes, a call that was sent and not answered says so; a call not yet sent is not sent, and says
 //   that.
 // - It ends its session at the server (an HTTP DELETE with the session's id) on `close()`, and when the process's
 //   stdin closes or the process receives SIGINT or SIGTERM (`endSessionOnExit`).
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { Client, isJSONRPCErrorResponse, ProtocolError, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { Client, isJSONRPCErrorResponse, ProtocolError, SdkError, SdkErrorCode, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { ObservedBase } from '@typedstandards/civic-typed-router';
 import { logRequestTotals, logUpstream, type HttpMethod, type RpcName } from './log.js';
 import { CLIENT } from './words.js';
@@ -120,6 +123,11 @@ class Closing extends Error {
 /** A protocol error the SDK made on this machine: the server sent none. */
 class MadeLocally extends Error {
   override readonly name = 'MadeLocally';
+}
+
+/** The server answered, and the SDK could not use the answer. */
+class AnswerUnusable extends Error {
+  override readonly name = 'AnswerUnusable';
 }
 
 /** A first-come queue of `size` slots. A waiter whose signal aborts leaves the queue. */
@@ -317,7 +325,7 @@ export class SocrataClient {
   };
 
   /** Runs `fn` as `call`: its requests carry the call's controller, which their time limit or a 429 ends. A protocol
-   *  error the server did not send leaves as `MadeLocally`. */
+   *  error the server did not send leaves as `MadeLocally`, and an answer the SDK could not use as `AnswerUnusable`. */
   private async within<T>(call: CallScope, fn: () => Promise<T>): Promise<T> {
     // Closing may have begun while the call waited for its connection.
     if (this.closing !== undefined) throw new Closing();
@@ -325,6 +333,7 @@ export class SocrataClient {
     try {
       return await this.scope.run(call, fn);
     } catch (err) {
+      if (isUnusableAnswer(err)) throw new AnswerUnusable();
       throw err instanceof ProtocolError && !call.refused ? new MadeLocally() : err;
     } finally {
       this.active.delete(call.controller);
@@ -400,6 +409,7 @@ export class SocrataClient {
         return call.sent ? new ClientError('closed-in-flight', CLIENT.closedInFlight) : new ClientError('closed', CLIENT.closed);
       }
       if (r instanceof MadeLocally) return new ClientError('local', call.sent ? CLIENT.answerRejected : CLIENT.stoppedUnsent);
+      if (r instanceof AnswerUnusable) return new ClientError('local', call.sent ? CLIENT.answerRejected : CLIENT.contactRejected);
     }
     const status = httpStatusOf(err);
     if (status !== undefined) return new ClientError('http', CLIENT.http(status));
@@ -483,6 +493,14 @@ export class SocrataClient {
 export function refusalMessage(message: string): string {
   const clean = message.replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').replace(/ {2,}/g, ' ').trim();
   return clean.length <= REFUSAL_MESSAGE_MAX_CHARS ? clean : `${clean.slice(0, REFUSAL_MESSAGE_MAX_CHARS).trimEnd()}…`;
+}
+
+/** Whether the SDK raised `err` from an answer it had: a result that does not match its method or a content type it does
+ *  not read (its own two codes), or a body that is not JSON (`SyntaxError`) or not a JSON-RPC message (zod's error, known
+ *  by its name: this package does not depend on zod). */
+function isUnusableAnswer(err: unknown): boolean {
+  if (err instanceof SdkError) return err.code === SdkErrorCode.InvalidResult || err.code === SdkErrorCode.ClientHttpUnexpectedContent;
+  return err instanceof SyntaxError || (err instanceof Error && err.name === 'ZodError');
 }
 
 /** The HTTP status an SDK error carries, if any. */
