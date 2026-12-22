@@ -5,7 +5,7 @@ All notable changes to this package are recorded here. The format follows
 [Semantic Versioning](https://semver.org/). A release's heading is the version in square brackets, an em dash and the
 date, `## [0.1.0] — 2026-12-21`; `scripts/publish.mjs` checks that form.
 
-## [Unreleased]
+## [0.1.1] — 2026-12-22
 
 ### Fixed
 
@@ -17,6 +17,9 @@ date, `## [0.1.0] — 2026-12-21`; `scripts/publish.mjs` checks that form.
   was not sent.
 - A call in flight when the connection closes says that it was sent, that no answer came back and that it was not sent
   again (#12). A call not yet sent when closing begins is not sent, and keeps its sentence.
+- "The Socrata server could not be reached" is not said of a server that answered with something this machine could not
+  use: a result that does not match its method, a JSON body that is not a JSON-RPC message, or another content type
+  (#15). The sentence says that the server answered, and whether the call was sent.
 
 ## [0.1.0] — 2026-12-21
 
