@@ -15,10 +15,15 @@
 // - A JSON-RPC error the server answers (its refusal of a call) becomes a sentence that carries the server's message,
 //   cut to `REFUSAL_MESSAGE_MAX_CHARS` with control characters removed. The message goes to the model only, never
 //   to a log line.
+// - An error the SDK makes on this machine (an answer that fails the tool's output schema, a schema it cannot use) has
+//   the same class as the server's refusal, so the two are told apart by what arrived: a refusal is a JSON-RPC error
+//   message from the server, noted on the call it answers. An error with no such message gets its own sentence.
+// - When the connection closes, a call that was sent and not answered says so; a call not yet sent is not sent, and says
+//   that.
 // - It ends its session at the server (an HTTP DELETE with the session's id) on `close()`, and when the process's
 //   stdin closes or the process receives SIGINT or SIGTERM (`endSessionOnExit`).
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { Client, ProtocolError, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { Client, isJSONRPCErrorResponse, ProtocolError, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { ObservedBase } from '@typedstandards/civic-typed-router';
 import { logRequestTotals, logUpstream, type HttpMethod, type RpcName } from './log.js';
 import { CLIENT } from './words.js';
@@ -58,7 +63,7 @@ export interface SocrataClientOptions {
 }
 
 /** Why a call has no result. */
-export type ClientFailure = 'time-limit' | 'busy' | 'budget' | 'closed' | 'http' | 'refused' | 'unreachable';
+export type ClientFailure = 'time-limit' | 'busy' | 'budget' | 'closed' | 'closed-in-flight' | 'http' | 'refused' | 'local' | 'unreachable';
 
 /** A call that has no result: its kind and the sentence for the model. */
 export class ClientError extends Error {
@@ -84,10 +89,17 @@ export interface FirstContact {
   readonly protocolVersion: string | undefined;
 }
 
-/** The call a request belongs to: its abort controller, which a request's time limit or 429 ends. */
+/** The call a request belongs to. */
 interface CallScope {
+  /** Its abort controller, which a request's time limit or 429 ends. */
   readonly controller: AbortController;
+  /** Set when a request of the call is sent. */
+  sent: boolean;
+  /** Set when the server answers the call with a JSON-RPC error. */
+  refused: boolean;
 }
+
+const newCall = (controller = new AbortController()): CallScope => ({ controller, sent: false, refused: false });
 
 /** A request's own end: the reason it was stopped. */
 class TimeLimitReached extends Error {
@@ -104,6 +116,10 @@ class BudgetReached extends Error {
 }
 class Closing extends Error {
   override readonly name = 'Closing';
+}
+/** A protocol error the SDK made on this machine: the server sent none. */
+class MadeLocally extends Error {
+  override readonly name = 'MadeLocally';
 }
 
 /** A first-come queue of `size` slots. A waiter whose signal aborts leaves the queue. */
@@ -236,6 +252,7 @@ export class SocrataClient {
       throw new BudgetReached();
     }
     this.sent += 1;
+    if (call !== undefined) call.sent = true;
     const n = this.sent;
     const rpc = rpcOf(init?.body);
     const started = performance.now();
@@ -299,10 +316,19 @@ export class SocrataClient {
     return new Response(body, { status, statusText: response.statusText, headers: response.headers });
   };
 
-  /** Runs `fn` as one call: its requests carry `controller`, which their time limit or a 429 ends. */
-  private within<T>(controller: AbortController, fn: () => Promise<T>): Promise<T> {
-    this.active.add(controller);
-    return this.scope.run({ controller }, fn).finally(() => this.active.delete(controller));
+  /** Runs `fn` as `call`: its requests carry the call's controller, which their time limit or a 429 ends. A protocol
+   *  error the server did not send leaves as `MadeLocally`. */
+  private async within<T>(call: CallScope, fn: () => Promise<T>): Promise<T> {
+    // Closing may have begun while the call waited for its connection.
+    if (this.closing !== undefined) throw new Closing();
+    this.active.add(call.controller);
+    try {
+      return await this.scope.run(call, fn);
+    } catch (err) {
+      throw err instanceof ProtocolError && !call.refused ? new MadeLocally() : err;
+    } finally {
+      this.active.delete(call.controller);
+    }
   }
 
   /** The SDK's own timeout, a backstop behind each request's limit. */
@@ -318,14 +344,19 @@ export class SocrataClient {
       requestInit: { headers: { 'User-Agent': this.userAgent } },
       reconnectionOptions: { maxRetries: 0, initialReconnectionDelay: 0, maxReconnectionDelay: 0, reconnectionDelayGrowFactor: 1 },
     });
+    // Each message arrives in the scope of the call whose request it answers. The SDK keeps this callback beside its own.
+    transport.onmessage = (message) => {
+      const call = this.scope.getStore();
+      if (call !== undefined && isJSONRPCErrorResponse(message)) call.refused = true;
+    };
     // The handshake's requests carry this controller: their time limit or a 429 ends it, with the reason.
     const controller = new AbortController();
     try {
-      await this.within(controller, () => client.connect(transport, { signal: controller.signal, timeout: this.backstop }));
+      await this.within(newCall(controller), () => client.connect(transport, { signal: controller.signal, timeout: this.backstop }));
       const tools: unknown[] = [];
       let cursor: string | undefined;
       do {
-        const page = await this.within(controller, () =>
+        const page = await this.within(newCall(controller), () =>
           client.listTools(cursor === undefined ? undefined : { cursor }, { signal: controller.signal, timeout: this.backstop }),
         );
         tools.push(...page.tools);
@@ -356,15 +387,19 @@ export class SocrataClient {
     return this.connecting;
   }
 
-  /** The failure a call's error stands for, as a sentence. */
-  private failure(err: unknown, controller: AbortController): ClientError {
+  /** The failure a call's error stands for, as a sentence. A failure to connect leaves `call` unsent. */
+  private failure(err: unknown, call: CallScope): ClientError {
+    const { controller } = call;
     const reason: unknown = controller.signal.aborted ? controller.signal.reason : err;
     for (const r of [reason, err]) {
       if (r instanceof ClientError) return r;
       if (r instanceof TimeLimitReached) return new ClientError('time-limit', CLIENT.timeLimit(Math.ceil(this.timeLimitMs / 1000)));
       if (r instanceof ServerBusy) return new ClientError('busy', CLIENT.busy(r.retryAfterSeconds));
       if (r instanceof BudgetReached) return new ClientError('budget', CLIENT.budget(this.maxRequests));
-      if (r instanceof Closing) return new ClientError('closed', CLIENT.closed);
+      if (r instanceof Closing) {
+        return call.sent ? new ClientError('closed-in-flight', CLIENT.closedInFlight) : new ClientError('closed', CLIENT.closed);
+      }
+      if (r instanceof MadeLocally) return new ClientError('local', call.sent ? CLIENT.answerRejected : CLIENT.stoppedUnsent);
     }
     const status = httpStatusOf(err);
     if (status !== undefined) return new ClientError('http', CLIENT.http(status));
@@ -374,42 +409,42 @@ export class SocrataClient {
 
   /** First contact: the handshake and the server's tool list, once per process. Opens the connection. */
   async firstContact(): Promise<FirstContact> {
-    const controller = new AbortController();
+    const call = newCall();
     try {
       return (await this.connection()).contact;
     } catch (err) {
-      throw this.failure(err, controller);
+      throw this.failure(err, call);
     }
   }
 
   /** One `tools/call`. Throws `ClientError` when the call has no result. */
   async callTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
-    const controller = new AbortController();
+    const call = newCall();
     try {
       const { client } = await this.connection();
-      const result = await this.within(controller, () =>
-        client.callTool({ name, arguments: args }, { signal: controller.signal, timeout: this.backstop }),
+      const result = await this.within(call, () =>
+        client.callTool({ name, arguments: args }, { signal: call.controller.signal, timeout: this.backstop }),
       );
       return result as ToolResult;
     } catch (err) {
-      throw this.failure(err, controller);
+      throw this.failure(err, call);
     }
   }
 
   /** One `prompts/get`: the prompt's text messages, joined by newlines. Throws `ClientError` when it has no result. */
   async getPrompt(name: string, args: Record<string, string>): Promise<string> {
-    const controller = new AbortController();
+    const call = newCall();
     try {
       const { client } = await this.connection();
-      const result = await this.within(controller, () =>
-        client.getPrompt({ name, arguments: args }, { signal: controller.signal, timeout: this.backstop }),
+      const result = await this.within(call, () =>
+        client.getPrompt({ name, arguments: args }, { signal: call.controller.signal, timeout: this.backstop }),
       );
       return result.messages
         .map((m) => (m.content.type === 'text' ? m.content.text : ''))
         .filter((t) => t !== '')
         .join('\n');
     } catch (err) {
-      throw this.failure(err, controller);
+      throw this.failure(err, call);
     }
   }
 
@@ -432,7 +467,7 @@ export class SocrataClient {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(new TimeLimitReached()), this.closeTimeLimitMs);
       try {
-        await this.scope.run({ controller }, () => transport.terminateSession());
+        await this.scope.run(newCall(controller), () => transport.terminateSession());
       } catch {
         // The session's end is sent once; a failure to end it is not sent again.
       } finally {

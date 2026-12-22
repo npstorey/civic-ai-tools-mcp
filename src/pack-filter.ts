@@ -16,9 +16,14 @@
 // - ONE DATASET. For a pack fixed to one dataset, a `get_data` call is sent only with a `type` whose branch in the
 //   Socrata server reads the call's `dataset_id`: `metadata`, `query` and `metrics`. A `catalog` search reads the
 //   whole portal and passes no dataset on, so it is refused unsent, and so is any other type.
+// - ONE DATASET IN THE TEXT TOO. For such a pack, a `query` call's SoQL may name no other dataset: neither a full
+//   statement in `query` nor the clauses `select`, `where`, `group`, `having` and `order`, which the server writes into
+//   one. A text that cannot be read one way is refused with them (soql.ts says when). A search phrase (`q`, or a `query`
+//   that does not begin with "select") is sent as given: the server quotes it.
 // - FILL A FETCH. For such a pack, a bare dataset id (a four-by-four) is a fetch whose portal was omitted: it is sent
 //   as `dataset:<portal>:<id>`.
 import type { CivicManifestEntry } from '@typedstandards/civic-typed-router';
+import { namesOnlyDataset } from './soql.js';
 
 export interface PackFilter {
   /** The one portal the pack reads, lower-cased. */
@@ -91,6 +96,22 @@ export function fetchIdFor(portal: string, id: unknown): { readonly id: string; 
  *  the only types a pack fixed to one dataset sends. */
 const DATASET_TYPES: ReadonlySet<unknown> = new Set(['metadata', 'query', 'metrics']);
 
+/** The `query` call's fields whose text the Socrata server writes into a SoQL statement as given. */
+const CLAUSES = ['select', 'where', 'group', 'having', 'order'] as const;
+
+/**
+ * Whether a `query` call's SoQL reads only `datasetId`. A dataset is named with `@`, so a call whose texts hold none
+ * does; in any other, each clause, and `query` when it is a statement, must be read with certainty and name no other
+ * dataset. Each is held to that by itself, so no field can open a quote that another one closes.
+ */
+function staysInDataset(args: Readonly<Record<string, unknown>>, datasetId: string): boolean {
+  const { query, q } = args;
+  const statement = typeof query !== 'string' || /^\s*select/i.test(query);
+  const written = [...CLAUSES.map((key) => args[key]), ...(statement ? [query] : [])].filter((value) => !omitted(value));
+  if (![...written, query, q].some((value) => JSON.stringify(value)?.includes('@'))) return true;
+  return written.every((text) => typeof text === 'string' && namesOnlyDataset(text, datasetId));
+}
+
 export type FilterOutcome =
   | { readonly ok: true; readonly args: Record<string, unknown>; readonly filled: readonly string[] }
   | { readonly ok: false; readonly fetchForms?: true; readonly catalog?: true };
@@ -117,6 +138,7 @@ export function applyPackFilter(filter: PackFilter, upstream: string, args: Read
     if (filter.datasetId !== undefined && !DATASET_TYPES.has(out.type)) {
       return typeof out.type === 'string' && out.type.trim().toLowerCase() === 'catalog' ? { ok: false, catalog: true } : { ok: false };
     }
+    if (filter.datasetId !== undefined && out.type === 'query' && !staysInDataset(out, filter.datasetId)) return { ok: false };
     return { ok: true, args: out, filled };
   }
   if (upstream === 'fetch') {
