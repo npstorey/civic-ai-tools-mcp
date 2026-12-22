@@ -154,6 +154,11 @@ export const CLIENT = {
   budget: (max: number): string => `This run's limit of ${max} requests to the Socrata server is reached, so the call was not sent.`,
   closed: 'This server is ending its connection to the Socrata server, so the call was not sent.',
   http: (status: number): string => `The Socrata server answered with HTTP status ${status}, so the call has no result; it was not sent again.`,
+  /** An answer the MCP SDK did not accept on this machine, such as one that fails the tool's output schema. */
+  answerRejected:
+    'The Socrata server answered the call, but the MCP client on this machine rejected the answer, so the call has no result; it was not sent again.',
+  /** An error the MCP SDK made on this machine before the call was sent, such as an output schema it cannot use. */
+  stoppedUnsent: 'The MCP client on this machine stopped the call with an error of its own, so the call was not sent.',
   unreachable: 'The Socrata server could not be reached, so the call has no result; it was not sent again.',
   refused: (message: string): string =>
     message === ''
