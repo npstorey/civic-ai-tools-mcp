@@ -5,6 +5,14 @@ All notable changes to this package are recorded here. The format follows
 [Semantic Versioning](https://semver.org/). A release's heading is the version in square brackets, an em dash and the
 date, `## [0.1.0] — 2026-12-21`; `scripts/publish.mjs` checks that form.
 
+## [Unreleased]
+
+### Fixed
+
+- A pack fixed to one dataset holds a `query` call's SoQL to that dataset (#10): a statement in `query`, or a `select`,
+  `where`, `group`, `having` or `order` clause, that names another dataset, or that holds an `@` and cannot be read one
+  way, is refused unsent with the pack's existing refusal.
+
 ## [0.1.0] — 2026-12-21
 
 ### Added
