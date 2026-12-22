@@ -1,15 +1,18 @@
-// Two of the client's sentences, each true of the call it reports on, against a local stub on 127.0.0.1: an error the
-// MCP SDK makes on this machine is not the server's refusal (#11), and a call in flight when the connection closes was
-// sent (#12). The sentences are written out here, word for word.
+// The client's sentences, each true of the call it reports on, against a local stub on 127.0.0.1: an error the MCP SDK
+// makes on this machine is not the server's refusal (#11), a call in flight when the connection closes was sent (#12),
+// and a server that answered was reached (#15). The sentences are written out here, word for word.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ClientError, SocrataClient } from '../dist/client.js';
 import { CLIENT } from '../dist/words.js';
-import { FIXTURE, startStub, type Stub, type StubOptions } from './stub.js';
+import { FIXTURE, startStub, type RawReply, type Stub, type StubOptions } from './stub.js';
 
 const ANSWER_REJECTED =
   'The Socrata server answered the call, but the MCP client on this machine rejected the answer, so the call has no result; it was not sent again.';
 const STOPPED_UNSENT = 'The MCP client on this machine stopped the call with an error of its own, so the call was not sent.';
+const CONTACT_REJECTED =
+  'The Socrata server answered, but the MCP client on this machine rejected the answer while opening the connection, so the call was not sent.';
+const UNREACHABLE = 'The Socrata server could not be reached, so the call has no result; it was not sent again.';
 const CLOSED_UNSENT = 'This server is ending its connection to the Socrata server, so the call was not sent.';
 const CLOSED_IN_FLIGHT =
   'This server ended its connection to the Socrata server while the call was in flight: the call was sent, no answer came back, and it was not sent again.';
@@ -166,4 +169,62 @@ test('#12: a call whose connection closes as it opens says whether it was sent, 
     }
   }
   assert.ok(ends.has(CLOSED_UNSENT), 'some close came before the call was sent');
+});
+
+const answer = (result: unknown): RawReply['body'] => (id) => JSON.stringify({ jsonrpc: '2.0', id, result });
+
+/** Answers on HTTP 200 that this machine cannot use. */
+const UNUSABLE: ReadonlyArray<readonly [string, RawReply]> = [
+  ["a result that does not match the method's schema", { body: answer({ content: 'none', messages: 'none', tools: 'none' }) }],
+  ['such a result on an event stream', { contentType: 'text/event-stream', body: (id) => `data: ${answer({ content: 'none', messages: 'none', tools: 'none' })(id)}\n\n` }],
+  ['a body that is JSON and no JSON-RPC message', { body: () => '{"rows":[]}' }],
+  ['a body that is not JSON', { body: () => 'none' }],
+  ['a content type other than JSON or an event stream', { contentType: 'text/html', body: () => '<p>none</p>' }],
+];
+
+for (const [what, raw] of UNUSABLE) {
+  test(`#15: a call answered with ${what} was answered, and its sentence says so`, async () => {
+    await withClient({ raw: { 'tools/call': raw, 'prompts/get': raw } }, async (client, stub) => {
+      for (const [rpc, sent] of [
+        ['tools/call', () => client.callTool('get_data', {})],
+        ['prompts/get', () => client.getPrompt('skill-guidance', {})],
+      ] as const) {
+        const err = await failureOf(sent());
+        assert.equal(err.sentence, ANSWER_REJECTED, rpc);
+        assert.equal(err.failure, 'local', rpc);
+        assert.equal(stub.count(rpc), 1, `${rpc}: sent once`);
+      }
+    });
+  });
+
+  test(`#15: a connection answered with ${what} says that the server answered, and that the call was not sent`, async () => {
+    for (const rpc of ['initialize', 'tools/list']) {
+      await withClient({ raw: { [rpc]: raw } }, async (client, stub) => {
+        for (const start of [() => client.firstContact(), () => client.callTool('get_data', {})]) {
+          const err = await failureOf(start());
+          assert.equal(err.sentence, CONTACT_REJECTED, rpc);
+          assert.equal(err.failure, 'local', rpc);
+        }
+        assert.equal(stub.count('tools/call'), 0, `${rpc}: the call was not sent`);
+      });
+    }
+  });
+}
+
+test('#15: a server that cannot be reached keeps its sentence, at first contact and after it', async () => {
+  const stub = await startStub();
+  const client = new SocrataClient({ endpoint: new URL(stub.url), name: 'test', version: '0.0.0' });
+  const late = new SocrataClient({ endpoint: new URL(stub.url), name: 'test', version: '0.0.0' });
+  try {
+    await client.firstContact();
+    await stub.close();
+    for (const p of [client.callTool('get_data', {}), late.callTool('get_data', {}), late.firstContact()]) {
+      const err = await failureOf(p);
+      assert.equal(err.sentence, UNREACHABLE);
+      assert.equal(err.failure, 'unreachable');
+    }
+  } finally {
+    await client.close();
+    await late.close();
+  }
 });

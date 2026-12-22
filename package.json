@@ -1,6 +1,6 @@
 {
   "name": "civic-ai-tools-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "One MCP server for the civic-ai-tools inventory of civic data sources.",
   "license": "MIT",
   "type": "module",
