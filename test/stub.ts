@@ -24,10 +24,16 @@ export type CallReply =
   | { readonly kind: 'error'; readonly code: number; readonly message: string; readonly status?: number }
   | { readonly kind: 'silent' };
 
-/** An answer on HTTP 200 as the bytes given: `body` gets the request's id. JSON by default. */
+/** An answer as the bytes given: `body` gets the request's id. HTTP 200 and JSON by default. */
 export interface RawReply {
+  readonly status?: number;
   readonly contentType?: string;
   readonly body: (id: unknown) => string;
+  /** Where the connection is cut: before the first byte of the answer, within its headers, or after `body`, which is then
+   *  sent as the start of a longer answer. The answer is sent whole when this is absent. */
+  readonly cut?: 'before' | 'headers' | 'body';
+  /** Further headers. */
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 export interface StubOptions {
@@ -151,7 +157,18 @@ export async function startStub(options: StubOptions = {}): Promise<Stub> {
       };
       const raw = options.raw?.[rpc];
       if (raw !== undefined) {
-        res.writeHead(200, { 'content-type': raw.contentType ?? 'application/json', 'mcp-session-id': SESSION_ID });
+        // The cut comes a moment after the last byte, so that the client reads what was sent before it.
+        const cut = (): unknown => setTimeout(() => res.destroy(), 20);
+        if (raw.cut === 'before') return void cut();
+        if (raw.cut === 'headers') {
+          res.socket?.write('HTTP/1.1 200 OK\r\ncontent-ty');
+          return void cut();
+        }
+        res.writeHead(raw.status ?? 200, { 'content-type': raw.contentType ?? 'application/json', 'mcp-session-id': SESSION_ID, ...raw.headers });
+        if (raw.cut === 'body') {
+          res.write(raw.body(id));
+          return void cut();
+        }
         res.end(raw.body(id));
         return;
       }

@@ -21,12 +21,25 @@
 // - "Could not be reached" is not said of a server whose answer the SDK read and could not use: a result that does not
 //   match its method, a JSON body that is not a JSON-RPC message, or another content type. The sentence says that the
 //   server answered.
+// - Nor is it said of a server whose answer ended with no message for the request, or whose connection ended before the
+//   answer was complete. Each has its own sentence, and the call ends when the answer does: nothing more can arrive on it,
+//   and this client opens no other stream.
 // - When the connection closes, a call that was sent and not answered says so; a call not yet sent is not sent, and says
 //   that.
 // - It ends its session at the server (an HTTP DELETE with the session's id) on `close()`, and when the process's
 //   stdin closes or the process receives SIGINT or SIGTERM (`endSessionOnExit`).
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { Client, isJSONRPCErrorResponse, ProtocolError, SdkError, SdkErrorCode, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import {
+  Client,
+  isJSONRPCErrorResponse,
+  isJSONRPCRequest,
+  isJSONRPCResultResponse,
+  isJsonContentType,
+  ProtocolError,
+  SdkError,
+  SdkErrorCode,
+  StreamableHTTPClientTransport,
+} from '@modelcontextprotocol/client';
 import type { ObservedBase } from '@typedstandards/civic-typed-router';
 import { logRequestTotals, logUpstream, type HttpMethod, type RpcName } from './log.js';
 import { CLIENT } from './words.js';
@@ -66,7 +79,7 @@ export interface SocrataClientOptions {
 }
 
 /** Why a call has no result. */
-export type ClientFailure = 'time-limit' | 'busy' | 'budget' | 'closed' | 'closed-in-flight' | 'http' | 'refused' | 'local' | 'unreachable';
+export type ClientFailure = 'time-limit' | 'busy' | 'budget' | 'closed' | 'closed-in-flight' | 'http' | 'refused' | 'local' | 'empty' | 'cut' | 'unreachable';
 
 /** A call that has no result: its kind and the sentence for the model. */
 export class ClientError extends Error {
@@ -102,6 +115,17 @@ interface CallScope {
   refused: boolean;
 }
 
+/** One JSON-RPC request's exchange over HTTP, from its send to the end of its answer. */
+interface Exchange {
+  readonly id: string | number;
+  /** Set when a message that answers the request arrives. */
+  answered: boolean;
+  /** Set when the answer is of a kind the SDK reads whole before its send returns: HTTP 202 or a JSON body. */
+  readWhole: boolean;
+  /** Why the answer's body could not be read to its end, if it could not. */
+  broken: Error | undefined;
+}
+
 const newCall = (controller = new AbortController()): CallScope => ({ controller, sent: false, refused: false });
 
 /** A request's own end: the reason it was stopped. */
@@ -128,6 +152,16 @@ class MadeLocally extends Error {
 /** The server answered, and the SDK could not use the answer. */
 class AnswerUnusable extends Error {
   override readonly name = 'AnswerUnusable';
+}
+
+/** The server's answer ended, and held no message for the request. */
+class AnswerEmpty extends Error {
+  override readonly name = 'AnswerEmpty';
+}
+
+/** The connection to the server ended before its answer was complete. */
+class AnswerCut extends Error {
+  override readonly name = 'AnswerCut';
 }
 
 /** A first-come queue of `size` slots. A waiter whose signal aborts leaves the queue. */
@@ -224,6 +258,7 @@ export class SocrataClient {
   private readonly maxRequests: number;
   private readonly onRequest: ((record: RequestRecord) => void) | undefined;
   private readonly scope = new AsyncLocalStorage<CallScope>();
+  private readonly exchange = new AsyncLocalStorage<Exchange>();
   private readonly active = new Set<AbortController>();
   private connecting: Promise<Connection> | undefined;
   private closing: Promise<void> | undefined;
@@ -251,6 +286,7 @@ export class SocrataClient {
     // The standalone notification stream is not opened: answered here as a server without it answers.
     if (method === 'GET') return new Response(null, { status: 405, statusText: 'Method Not Allowed' });
     const call = this.scope.getStore();
+    const exchange = this.exchange.getStore();
     const signals = [call?.controller.signal, init?.signal ?? undefined].filter((s): s is AbortSignal => s !== undefined);
     // A request of a call that has ended is not sent (such as the SDK's notice that the call was cancelled).
     for (const s of signals) if (s.aborted) throw s.reason;
@@ -286,9 +322,11 @@ export class SocrataClient {
       response = await fetch(input, { ...init, signal: AbortSignal.any([own.signal, ...signals]) });
     } catch (err) {
       end();
-      throw own.signal.aborted ? own.signal.reason : err;
+      if (own.signal.aborted) throw own.signal.reason;
+      throw endedBeforeAnswer(err) ? new AnswerCut() : err;
     }
     status = response.status;
+    if (exchange !== undefined) exchange.readWhole = status === 202 || isJsonContentType(response.headers.get('content-type'));
     if (status === 429) {
       const busy = new ServerBusy(retryAfterSeconds(response.headers.get('retry-after')));
       await response.body?.cancel().catch(() => undefined);
@@ -313,7 +351,13 @@ export class SocrataClient {
           }
         } catch (err) {
           end();
-          controller.error(own.signal.aborted ? own.signal.reason : err);
+          // The server answered: what failed is the reading of its answer.
+          let why: unknown = own.signal.aborted ? own.signal.reason : err;
+          if (!own.signal.aborted && !signals.some((s) => s.aborted)) {
+            why = endedInAnswer(err) ? new AnswerCut() : new AnswerUnusable();
+            if (exchange !== undefined) exchange.broken = why as Error;
+          }
+          controller.error(why);
         }
       },
       cancel(reason) {
@@ -340,6 +384,30 @@ export class SocrataClient {
     }
   }
 
+  /** Makes the transport's send of a request last until its answer has ended, and fail when the answer held no message for
+   *  the request. The SDK fails a request whose send fails; without this it waits for its own timeout. */
+  private endWithAnswer(transport: StreamableHTTPClientTransport): void {
+    const send = transport.send.bind(transport);
+    transport.send = async (message, options) => {
+      // A notification, or this client's reply to a request of the server's, is no part of the exchange it is sent during.
+      if (Array.isArray(message) || !isJSONRPCRequest(message)) return this.exchange.exit(() => send(message, options));
+      const exchange: Exchange = { id: message.id, answered: false, readWhole: false, broken: undefined };
+      await new Promise<void>((resolve, reject) => {
+        // The SDK reads an event stream after its send returns, and says when the stream has ended.
+        const onRequestStreamEnd = (): void => {
+          options?.onRequestStreamEnd?.();
+          resolve();
+        };
+        this.exchange
+          .run(exchange, () => send(message, { ...options, onRequestStreamEnd }))
+          .then(() => {
+            if (exchange.readWhole) resolve();
+          }, reject);
+      });
+      if (!exchange.answered) throw exchange.broken ?? new AnswerEmpty();
+    };
+  }
+
   /** The SDK's own timeout, a backstop behind each request's limit. */
   private get backstop(): number {
     return this.timeLimitMs * 2;
@@ -357,7 +425,13 @@ export class SocrataClient {
     transport.onmessage = (message) => {
       const call = this.scope.getStore();
       if (call !== undefined && isJSONRPCErrorResponse(message)) call.refused = true;
+      const exchange = this.exchange.getStore();
+      // Ids are compared as the SDK compares them, as numbers.
+      if (exchange !== undefined && (isJSONRPCErrorResponse(message) || isJSONRPCResultResponse(message))) {
+        if (Number(message.id) === Number(exchange.id)) exchange.answered = true;
+      }
     };
+    this.endWithAnswer(transport);
     // The handshake's requests carry this controller: their time limit or a 429 ends it, with the reason.
     const controller = new AbortController();
     try {
@@ -410,6 +484,8 @@ export class SocrataClient {
       }
       if (r instanceof MadeLocally) return new ClientError('local', call.sent ? CLIENT.answerRejected : CLIENT.stoppedUnsent);
       if (r instanceof AnswerUnusable) return new ClientError('local', call.sent ? CLIENT.answerRejected : CLIENT.contactRejected);
+      if (r instanceof AnswerEmpty) return new ClientError('empty', call.sent ? CLIENT.answerEmpty : CLIENT.contactEmpty);
+      if (r instanceof AnswerCut) return new ClientError('cut', call.sent ? CLIENT.answerCut : CLIENT.contactCut);
     }
     const status = httpStatusOf(err);
     if (status !== undefined) return new ClientError('http', CLIENT.http(status));
@@ -501,6 +577,24 @@ export function refusalMessage(message: string): string {
 function isUnusableAnswer(err: unknown): boolean {
   if (err instanceof SdkError) return err.code === SdkErrorCode.InvalidResult || err.code === SdkErrorCode.ClientHttpUnexpectedContent;
   return err instanceof SyntaxError || (err instanceof Error && err.name === 'ZodError');
+}
+
+/** What `fetch` gives as the cause of its error: a code, and the system call that failed. */
+function causeOf(err: unknown): { readonly code?: unknown; readonly syscall?: unknown } {
+  const cause = err instanceof Error ? err.cause : undefined;
+  return typeof cause === 'object' && cause !== null ? cause : {};
+}
+
+/** Whether a request that got no response headers had its connection open: the other side closed it after that. A
+ *  connection that was reset is not counted, since a reset in the TLS handshake raises the same error. */
+function endedBeforeAnswer(err: unknown): boolean {
+  return causeOf(err).code === 'UND_ERR_SOCKET';
+}
+
+/** Whether a body stopped because its connection ended, closed or reset, and not because its bytes could not be decoded. */
+function endedInAnswer(err: unknown): boolean {
+  const { code, syscall } = causeOf(err);
+  return code === 'UND_ERR_SOCKET' || syscall === 'read';
 }
 
 /** The HTTP status an SDK error carries, if any. */

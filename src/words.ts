@@ -165,6 +165,18 @@ export const CLIENT = {
   /** The same of an answer to the handshake or the tool list, which come before the call. */
   contactRejected:
     'The Socrata server answered, but the MCP client on this machine rejected the answer while opening the connection, so the call was not sent.',
+  /** An answer to the call that ended with no message for it, such as HTTP 202 or an event stream that ends without one. */
+  answerEmpty:
+    'The Socrata server answered, but its answer held no message this client could use for the call: the call was sent, whether it ran is not known, and it was not sent again.',
+  /** The same of an answer to the handshake or the tool list. */
+  contactEmpty:
+    'The Socrata server answered while this client was opening the connection, but its answer held no message this client could use, so the call was not sent.',
+  /** A connection that ended after the call was sent and before its answer was complete. */
+  answerCut:
+    "The connection to the Socrata server ended before the server's answer was complete: the call was sent, whether it ran is not known, and it was not sent again.",
+  /** The same during the handshake or the tool list. */
+  contactCut:
+    "The connection to the Socrata server ended while this client was opening it, before the server's answer was complete, so the call was not sent.",
   /** An error the MCP SDK made on this machine before the call was sent, such as an output schema it cannot use. */
   stoppedUnsent: 'The MCP client on this machine stopped the call with an error of its own, so the call was not sent.',
   unreachable: 'The Socrata server could not be reached, so the call has no result; it was not sent again.',

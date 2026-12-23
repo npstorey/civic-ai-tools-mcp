@@ -5,6 +5,15 @@ All notable changes to this package are recorded here. The format follows
 [Semantic Versioning](https://semver.org/). A release's heading is the version in square brackets, an em dash and the
 date, `## [0.1.0] — 2026-12-21`; `scripts/publish.mjs` checks that form.
 
+## [Unreleased]
+
+### Fixed
+
+- "The Socrata server could not be reached" is not said of a server whose answer ended with no message for the request
+  (HTTP 202, an event stream that ends without one, another request's id), or whose connection closed before its answer
+  was complete (#17). Each has its own sentence, which says whether the call was sent. An answer that ended with no
+  message ends the call at once, not after the MCP SDK's own timeout.
+
 ## [0.1.1] — 2026-12-22
 
 ### Fixed
