@@ -198,6 +198,12 @@ const clientSentences = (server: string) => ({
   /** The same in answer to the handshake or the tool list. */
   contactNotHttp:
     `The ${server}'s address answered while this client was opening the connection, but not with a valid HTTP response, so the call was not sent.`,
+  /** A redirect in answer to the call. */
+  answerRedirect:
+    `The ${server} answered with a redirect, and this client sends requests only to the address it is set to, so the redirect was not followed: the call has no result, and it was not sent again.`,
+  /** The same in answer to the handshake or the tool list. */
+  contactRedirect:
+    `The ${server} answered with a redirect while this client was opening the connection, and this client sends requests only to the address it is set to, so the call was not sent.`,
   /** An error the MCP SDK made on this machine before the call was sent, such as an output schema it cannot use. */
   stoppedUnsent: 'The MCP client on this machine stopped the call with an error of its own, so the call was not sent.',
   unreachable: `The ${server} could not be reached, so the call has no result; it was not sent again.`,

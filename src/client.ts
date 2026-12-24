@@ -27,6 +27,8 @@
 //   and this client opens no other stream.
 // - Nor is it said when something at the address answered with bytes that are not valid HTTP. The sentence says that, and
 //   does not say that the server answered: another program may have.
+// - A request goes only to the address given. A redirect is not followed, whatever place it names, and has its own
+//   sentence. A request for any other address is refused before it is sent.
 // - When the connection closes, a call that was sent and not answered says so; a call not yet sent is not sent, and says
 //   that.
 // - It ends its session at the server (an HTTP DELETE with the session's id) on `close()`, and when the process's
@@ -85,7 +87,7 @@ export interface ServerClientOptions {
 }
 
 /** Why a call has no result. */
-export type ClientFailure = 'time-limit' | 'busy' | 'budget' | 'closed' | 'closed-in-flight' | 'http' | 'refused' | 'local' | 'empty' | 'cut' | 'not-http' | 'unreachable';
+export type ClientFailure = 'time-limit' | 'busy' | 'budget' | 'closed' | 'closed-in-flight' | 'http' | 'refused' | 'local' | 'empty' | 'cut' | 'not-http' | 'redirect' | 'unreachable';
 
 /** A call that has no result: its kind and the sentence for the model. */
 export class ClientError extends Error {
@@ -170,6 +172,11 @@ class AnswerCut extends Error {
   override readonly name = 'AnswerCut';
 }
 
+/** The answer was a redirect, which is not followed. */
+class AnswerRedirect extends Error {
+  override readonly name = 'AnswerRedirect';
+}
+
 /** What answered at the server's address did not answer with valid HTTP. */
 class AnswerNotHttp extends Error {
   override readonly name = 'AnswerNotHttp';
@@ -252,6 +259,8 @@ export function retryAfterSeconds(value: string | null, now: number = Date.now()
 
 /** Statuses whose response has no body. */
 const NULL_BODY = new Set([101, 204, 205, 304]);
+/** Statuses that, with a `Location`, ask for the request to be sent to another place. */
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 
 interface Connection {
   readonly client: Client;
@@ -300,6 +309,7 @@ export class ServerClient {
     const method = httpMethodOf(init?.method);
     // The standalone notification stream is not opened: answered here as a server without it answers.
     if (method === 'GET') return new Response(null, { status: 405, statusText: 'Method Not Allowed' });
+    if (new URL(input).href !== this.endpoint.href) throw new MadeLocally();
     const call = this.scope.getStore();
     const exchange = this.exchange.getStore();
     const signals = [call?.controller.signal, init?.signal ?? undefined].filter((s): s is AbortSignal => s !== undefined);
@@ -334,7 +344,7 @@ export class ServerClient {
     };
     let response: Response;
     try {
-      response = await fetch(input, { ...init, signal: AbortSignal.any([own.signal, ...signals]) });
+      response = await fetch(this.endpoint, { ...init, redirect: 'manual', signal: AbortSignal.any([own.signal, ...signals]) });
     } catch (err) {
       end();
       if (own.signal.aborted) throw own.signal.reason;
@@ -349,6 +359,11 @@ export class ServerClient {
       end();
       call?.controller.abort(busy);
       throw busy;
+    }
+    if (REDIRECTS.has(status) && response.headers.has('location')) {
+      await response.body?.cancel().catch(() => undefined);
+      end();
+      throw new AnswerRedirect();
     }
     if (response.body === null || NULL_BODY.has(status)) {
       end();
@@ -502,6 +517,7 @@ export class ServerClient {
       if (r instanceof AnswerUnusable) return new ClientError('local', call.sent ? this.words.answerRejected : this.words.contactRejected);
       if (r instanceof AnswerEmpty) return new ClientError('empty', call.sent ? this.words.answerEmpty : this.words.contactEmpty);
       if (r instanceof AnswerCut) return new ClientError('cut', call.sent ? this.words.answerCut : this.words.contactCut);
+      if (r instanceof AnswerRedirect) return new ClientError('redirect', call.sent ? this.words.answerRedirect : this.words.contactRedirect);
       if (r instanceof AnswerNotHttp) return new ClientError('not-http', call.sent ? this.words.answerNotHttp : this.words.contactNotHttp);
     }
     const status = httpStatusOf(err);
