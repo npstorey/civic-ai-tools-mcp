@@ -1,4 +1,4 @@
-// The statement shown at approval for the hosted Socrata server: its operator's published statement of what it keeps,
+// The statement shown at approval for a hosted server: its operator's published statement of what it keeps,
 // carried in the package with the address it was read at and the date it was read. The form shows it only when the
 // configured server is the host it was read for; otherwise the form names the host and what the inventory states, and
 // claims nothing more.
@@ -14,7 +14,7 @@ export interface OperatorStatement {
   readonly readOn: string;
 }
 
-/** The hosted server's statement: its operator's page (HOSTED.md in the server's repository, at the commit read), and
+/** The hosted Socrata server's statement: its operator's page (HOSTED.md in the server's repository, at the commit read), and
  *  the opening sentence of its "What it logs" section, copied verbatim. */
 export const HOSTED_STATEMENT: OperatorStatement | undefined = {
   host: 'socrata-mcp.civicaitools.org',
@@ -22,6 +22,10 @@ export const HOSTED_STATEMENT: OperatorStatement | undefined = {
   url: 'https://github.com/npstorey/socrata-mcp-server/blob/393a86dc3f9c7eaeaca567cf675dfa943c3e5eb6/HOSTED.md',
   readOn: '2026-12-21',
 };
+
+/** The hosted CKAN server's statement: none is carried in this release, so the form names the host and what the inventory
+ *  states. Setting this one constant puts a statement on the form. */
+export const HOSTED_CKAN_STATEMENT: OperatorStatement | undefined = undefined;
 
 /** The statement for the server at `host`, when one is carried for that host. */
 export function statementFor(host: string, statement: OperatorStatement | undefined): OperatorStatement | undefined {

@@ -46,7 +46,7 @@ export interface Catalog {
   readonly router: RouterModule;
   /** The Socrata server's address: `DEFAULT_SERVER`, or the one set with --server. */
   readonly server: URL;
-  /** The CKAN server's address: `DEFAULT_CKAN_SERVER`, or the one the settings name. */
+  /** The CKAN server's address: `DEFAULT_CKAN_SERVER`, or the one set with --ckan-server. */
   readonly ckanServer: URL;
   /** The callable entries by alias. */
   readonly byAlias: ReadonlyMap<string, CivicManifestEntry>;
@@ -54,7 +54,8 @@ export interface Catalog {
   readonly bySourceId: ReadonlyMap<string, CivicManifestEntry>;
   /** The search space: the callable entries' source ids. */
   readonly callableIds: readonly string[];
-  /** The router's configuration reading, of an empty environment: the server's address is `server`, not read here. */
+  /** The router's configuration, from the CKAN server's address alone, which its search needs in order to return the CKAN
+   *  entry. The process's environment is not read. */
   readonly configured: McpRegistryEnv;
   readonly counts: InventoryCounts;
   readonly provenance: ProvenanceFacts;
@@ -81,6 +82,7 @@ export function createCatalog(settings: Settings, build: RouterBuild = pinnedRou
   // The carried file is checked against its sidecar; a file set with --inventory is marked instead.
   if (settings.inventoryPath === undefined) checkSidecar(loaded.hash);
   const server = new URL(settings.server ?? DEFAULT_SERVER);
+  const ckanServer = new URL(settings.ckanServer ?? DEFAULT_CKAN_SERVER);
   const provenance: ProvenanceFacts = {
     inventoryId: loaded.inventory.id,
     inventoryVersion: loaded.inventory.version,
@@ -91,6 +93,8 @@ export function createCatalog(settings: Settings, build: RouterBuild = pinnedRou
     routerIsDefault: build.path === undefined && build.version === info.routerPin,
     serverAddress: server.href,
     serverIsDefault: server.href === new URL(DEFAULT_SERVER).href,
+    ckanServerAddress: ckanServer.href,
+    ckanServerIsDefault: ckanServer.href === new URL(DEFAULT_CKAN_SERVER).href,
   };
   const packs = loaded.callable.filter((e) => e.base !== undefined).length;
   return {
@@ -98,11 +102,11 @@ export function createCatalog(settings: Settings, build: RouterBuild = pinnedRou
     loaded,
     router: build.module,
     server,
-    ckanServer: new URL(settings.ckanServer ?? DEFAULT_CKAN_SERVER),
+    ckanServer,
     byAlias: new Map(loaded.callable.map((e) => [e.alias, e])),
     bySourceId: new Map(loaded.manifest.map((e) => [e.sourceId, e])),
     callableIds: loaded.callable.map((e) => e.sourceId),
-    configured: build.module.readMcpEnv({}),
+    configured: build.module.readMcpEnv({ CKAN_MCP_URL: ckanServer.href }),
     counts: { callable: loaded.callableCount, packs, notReached: loaded.manifest.length - loaded.callableCount },
     provenance,
     provenanceLine: provenanceLine(provenance),

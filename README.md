@@ -7,10 +7,15 @@ source's tools.
 ## What it reaches
 
 The inventory is the machine-readable list of sources that the civic-ai-tools router loads; this package carries a copy
-of it. The inventory lists 100 entries. This server can call 93 of them: the Socrata MCP server and the 92 portal packs
-over it, each pack fixed to one Socrata portal (and, for some, one dataset in it). The inventory's other 7 entries are
-not callable in this version, and the search does not return them. The servers in the civic-ai-tools directory, a
-separate list that is not part of the inventory, are not reached by this server.
+of it. The inventory lists 100 entries. This server can call 94 of them:
+
+- the Socrata MCP server, and the 92 portal packs over it, each pack fixed to one Socrata portal (and, for some, one
+  dataset in it);
+- the CKAN MCP server. CKAN is software that many governments use for their open data portals; Boston's is one. Each
+  call names the portal it reads, and the server reads only the portals its operator lists.
+
+The inventory's other 6 entries are not callable in this version, and the search does not return them. The servers in the
+civic-ai-tools directory, a separate list that is not part of the inventory, are not reached by this server.
 
 Four tools, always the same four:
 

@@ -460,7 +460,7 @@ test('Statement: filled with a fixture for the configured host, the form quotes 
   try {
     await c.call('load_source', { alias: PACK });
     const message = c.forms[0]?.message ?? '';
-    assert.ok(message.includes(APPROVAL_FORM.serverStatement(catalog.server.host, fixture.text, fixture.readOn, fixture.url)), message);
+    assert.ok(message.includes(APPROVAL_FORM.serverStatement('socrata', catalog.server.host, fixture.text, fixture.readOn, fixture.url)), message);
     assert.equal(stub.requests.length, 0);
   } finally {
     await c.close();

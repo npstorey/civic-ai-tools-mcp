@@ -25,34 +25,34 @@ export class SettingsError extends Error {
   override readonly name = 'SettingsError';
 }
 
-const FLAGS = { '--inventory': 'inventoryPath', '--server': 'server', '--router': 'routerPath', '--allow': 'allow' } as const;
+const FLAGS = { '--inventory': 'inventoryPath', '--server': 'server', '--ckan-server': 'ckanServer', '--router': 'routerPath', '--allow': 'allow' } as const;
 type Flag = keyof typeof FLAGS;
 const isFlag = (arg: string): arg is Flag => Object.hasOwn(FLAGS, arg);
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /**
- * A server address the client can use: an `https:` address, or `http:` to this machine only, with no user name or
+ * A server address the client can use, given with `flag`: an `https:` address, or `http:` to this machine only, with no user name or
  * password in it (version 1 reads no credential) and no fragment. Returns the address as the URL parser writes it.
  */
-export function checkServerAddress(value: string): string {
+export function checkServerAddress(value: string, flag: '--server' | '--ckan-server' = '--server'): string {
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    throw new SettingsError(`${SETTINGS.serverNotAddress}\n${SETTINGS.usage}`);
+    throw new SettingsError(`${SETTINGS.serverNotAddress(flag)}\n${SETTINGS.usage}`);
   }
-  if (url.username !== '' || url.password !== '') throw new SettingsError(`${SETTINGS.serverCredential}\n${SETTINGS.usage}`);
+  if (url.username !== '' || url.password !== '') throw new SettingsError(`${SETTINGS.serverCredential(flag)}\n${SETTINGS.usage}`);
   const scheme = url.protocol === 'https:' || (url.protocol === 'http:' && LOOPBACK.has(url.hostname));
-  if (!scheme) throw new SettingsError(`${SETTINGS.serverScheme}\n${SETTINGS.usage}`);
-  if (url.hash !== '') throw new SettingsError(`${SETTINGS.serverNotAddress}\n${SETTINGS.usage}`);
+  if (!scheme) throw new SettingsError(`${SETTINGS.serverScheme(flag)}\n${SETTINGS.usage}`);
+  if (url.hash !== '') throw new SettingsError(`${SETTINGS.serverNotAddress(flag)}\n${SETTINGS.usage}`);
   return url.href;
 }
 
-/** Reads `--inventory`, `--server` and `--router`, each at most once, and `--allow`, as often as given; each as
+/** Reads `--inventory`, `--server`, `--ckan-server` and `--router`, each at most once, and `--allow`, as often as given; each as
  *  `--flag <value>` or `--flag=<value>`. Any other argument is refused, never ignored. */
 export function parseSettings(argv: readonly string[]): Settings {
-  const out: { inventoryPath?: string; server?: string; routerPath?: string; allow?: string[] } = {};
+  const out: { inventoryPath?: string; server?: string; ckanServer?: string; routerPath?: string; allow?: string[] } = {};
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] ?? '';
     const eq = arg.indexOf('=');
@@ -72,7 +72,7 @@ export function parseSettings(argv: readonly string[]): Settings {
       continue;
     }
     if (out[key] !== undefined) throw new SettingsError(`${SETTINGS.repeated(flag)}\n${SETTINGS.usage}`);
-    out[key] = key === 'server' ? checkServerAddress(value) : value;
+    out[key] = flag === '--server' || flag === '--ckan-server' ? checkServerAddress(value, flag) : value;
   }
   return out;
 }

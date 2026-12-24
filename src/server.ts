@@ -18,7 +18,7 @@ import { loadRouterBuild, pinnedRouter, type RouterBuild } from './router.js';
 import { parseSettings, SettingsError, type Settings } from './settings.js';
 import type { ServerKind } from './servers.js';
 import { SourceState } from './state.js';
-import { HOSTED_STATEMENT } from './statement.js';
+import { HOSTED_CKAN_STATEMENT, HOSTED_STATEMENT } from './statement.js';
 import { CALL_TOOL, DESCRIBE_TOOL, FIND_TOOL, LOAD_TOOL, SETTINGS } from './words.js';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
@@ -50,7 +50,10 @@ export function createRuntime(catalog: Catalog, options: RuntimeOptions = {}): R
   const approvals = new Approvals(options.allow ?? EMPTY_ALLOW, {
     ...(options.boundMs === undefined ? {} : { boundMs: options.boundMs }),
     ...(options.now === undefined ? {} : { now: options.now }),
-    statement: 'statement' in options ? options.statement : HOSTED_STATEMENT,
+    statements: {
+      socrata: 'statement' in options ? options.statement : HOSTED_STATEMENT,
+      ckan: 'ckanStatement' in options ? options.ckanStatement : HOSTED_CKAN_STATEMENT,
+    },
   });
   return { catalog, state: new SourceState(), clients, approvals };
 }

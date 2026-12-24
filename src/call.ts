@@ -2,7 +2,8 @@
 // is not loaded, apply a pack's fixed values, hold the server to the pins at first contact, call, and cut a long
 // result by rows. Every refusal happens before anything is sent.
 import type { BasePin, CivicManifestEntry } from '@typedstandards/civic-typed-router';
-import { serverKindOf, type Catalog } from './catalog.js';
+import { addressOf, serverKindOf, type Catalog } from './catalog.js';
+import { ckanServerRefusal } from './ckan-check.js';
 import { ClientError, type ServerClient, type ToolResult } from './client.js';
 import { byteSize, logCall, type CallOutcomeName } from './log.js';
 import { applyPackFilter, packFilterOf } from './pack-filter.js';
@@ -43,17 +44,21 @@ export function pinListsFor(catalog: Catalog, entry: CivicManifestEntry): Readon
   return [...lists.values()];
 }
 
-/** The pins check at first contact: `undefined` when the server matches, else the sentence naming the differences. */
+/** The check of a source's server at first contact: `undefined` when the server passes, else the sentence naming the
+ *  differences. The Socrata server is held to the inventory's pins; the CKAN server has none, and is held to what this
+ *  package offers of it (src/ckan-check.ts). */
 export async function pinsRefusal(ctx: CallContext, entry: CivicManifestEntry): Promise<string | undefined> {
+  const kind = serverKindOf(ctx.catalog, entry);
+  if (kind === 'ckan') return ckanServerRefusal(addressOf(ctx.catalog, kind).host, (await ctx.clients.ckan.firstContact()).observed);
   const lists = pinListsFor(ctx.catalog, entry);
   if (lists.length === 0 || lists.some((l) => l.length === 0)) return CALL.noPins;
-  const { observed } = await ctx.clients[serverKindOf(ctx.catalog, entry)].firstContact();
+  const { observed } = await ctx.clients[kind].firstContact();
   const differences: string[] = [];
   for (const list of lists) {
     const check = ctx.catalog.router.checkBasePins(list, observed);
     if (!check.ok) for (const d of check.differences) differences.push(CALL.pinDifference(d.member, d.pinned, d.observed));
   }
-  return differences.length === 0 ? undefined : CALL.pinsDiffer(ctx.catalog.server.host, [...new Set(differences)]);
+  return differences.length === 0 ? undefined : CALL.pinsDiffer(addressOf(ctx.catalog, kind).host, [...new Set(differences)]);
 }
 
 /** The rows of a parsed result: the value itself when it is an array, or its `data` array (the Socrata server's

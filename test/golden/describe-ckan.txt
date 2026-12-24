@@ -1,0 +1,12 @@
+Name: CKAN MCP Server (alias ckan).
+Publisher: onData.
+What it covers: A server for CKAN open data portals, run from a pinned copy of the open-source ckan-mcp-server. It reads a portal's public API with no sign-in, and only the portals its operator lists. Each call names the portal it reads in server_url; Boston's portal, Analyze Boston, is data.boston.gov. Its tools here search a portal's datasets, show a dataset and its resources, read and query a resource's rows, and report whether a portal answers. Its portal finder tool, which this inventory does not offer, reaches one host outside that list: datashades.info, for a public directory of CKAN portals.
+Freshness: Live: a call reaches the portal it names when it is made. The server may reuse an earlier answer to the same request: a resource's rows for up to a minute, a dataset search or a dataset's details for up to five minutes, and a portal's status for up to an hour. Each portal's data updates on its publisher's schedule.
+Place: no place named (country multiple, level multiple).
+Where it runs: a remote CKAN MCP server at ckan-mcp.civicaitools.org, the address this package is set to reach. It sends each query on to the CKAN portal the query names.
+Portals a call can reach: Each call names one portal, by its address, in server_url. The CKAN server reads only the portals its operator lists, and refuses a call that names any other. For dati.gov.it, opendata.swiss and govdata.de, it reads the portal at the address of that portal's API. A portal may redirect a call, at most five times, and only to a portal on the same list. Other places may have a CKAN portal that can be reached by its address, if the operator lists it. This server has no list of CKAN portals, and no search for them.
+Who receives a call's arguments, in the order the data flows:
+- The operator of the CKAN MCP server. The inventory states no logging facts for it; it leaves them to that operator's own statement.
+- The operator of the portal each query names. The inventory states no logging facts for it; it leaves them to that operator's own statement.
+Tool names it offers: ckan__ckan_package_search, ckan__ckan_find_relevant_datasets, ckan__ckan_package_show, ckan__ckan_list_resources, ckan__ckan_datastore_search, ckan__ckan_datastore_search_sql, ckan__ckan_status_show.
+Inventory civic 2026-12-20.1 (canonical hash 78457cdb578e8217352d587d8cf3391e547014c91335c0cdca95bf4296bb67c1); router 0.13.2; Socrata server https://socrata-mcp.civicaitools.org/mcp; CKAN server https://ckan-mcp.civicaitools.org/mcp.

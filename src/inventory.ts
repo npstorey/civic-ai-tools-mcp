@@ -1,7 +1,8 @@
-// The vendored inventory, the router built over it, and version 1's callable entries.
+// The vendored inventory, the router built over it, and the callable entries.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { CivicManifestEntry, CivicRouter, InventoryDocument } from '@typedstandards/civic-typed-router';
+import { offeredCkanEntry } from './ckan.js';
 import { pinnedRouter, type RouterModule } from './router.js';
 import { SETTINGS } from './words.js';
 
@@ -43,9 +44,10 @@ export interface LoadedInventory {
   readonly inventory: InventoryDocument;
   /** The router's canonical hash of the parsed file: `sha256Hex(canonicalJson(inventory))`. */
   readonly hash: string;
+  /** Every entry; the CKAN server's as this package offers it (src/ckan.ts). */
   readonly manifest: readonly CivicManifestEntry[];
   readonly router: CivicRouter;
-  /** Version 1's callable entries: the Socrata server and every pack whose base it is. */
+  /** The callable entries: the Socrata server, every pack whose base it is, and the CKAN server. */
   readonly callable: readonly CivicManifestEntry[];
   readonly callableCount: number;
 }
@@ -85,10 +87,10 @@ export function parseInventory(text: string): InventoryDocument {
   return value;
 }
 
-/** Callable in version 1: the Socrata server itself, or a pack over it. A held entry is not callable. */
-function isCallable(entry: CivicManifestEntry, socrata: string): boolean {
+/** Callable: the Socrata server, a pack over it, or the CKAN server. A held entry is not callable. */
+function isCallable(entry: CivicManifestEntry, socrata: string, ckan: string): boolean {
   if (entry.held !== undefined) return false;
-  return entry.sourceId === socrata || entry.base === socrata;
+  return entry.sourceId === socrata || entry.base === socrata || entry.sourceId === ckan;
 }
 
 /** Loads an inventory file, hashes it, and builds the manifest, the router and the callable entries, with the
@@ -96,8 +98,10 @@ function isCallable(entry: CivicManifestEntry, socrata: string): boolean {
 export function loadInventory(path: string = INVENTORY_PATH, r: RouterModule = pinnedRouter().module): LoadedInventory {
   const inventory = parseInventory(readFileSync(path, 'utf8'));
   const hash = r.sha256Hex(r.canonicalJson(inventory));
-  const manifest: readonly CivicManifestEntry[] = r.manifestFromInventory(inventory, r.civicKinds());
+  const manifest: readonly CivicManifestEntry[] = r
+    .manifestFromInventory(inventory, r.civicKinds())
+    .map((e) => (e.sourceId === r.CKAN_SERVER_SOURCE_ID ? offeredCkanEntry(e) : e));
   const router = r.createCivicRouter(manifest);
-  const callable = manifest.filter((e) => isCallable(e, r.SOCRATA_ENTRY.sourceId));
+  const callable = manifest.filter((e) => isCallable(e, r.SOCRATA_ENTRY.sourceId, r.CKAN_SERVER_SOURCE_ID));
   return { inventory, hash, manifest, router, callable, callableCount: callable.length };
 }

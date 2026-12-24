@@ -31,7 +31,7 @@ const WITHHELD = 'check_source_portal';
 const SCOPE = 'until the app is closed (in Claude Code, until it exits)';
 const HOSTS =
   "Each call names one portal, by its address, in server_url. The CKAN server reads only the portals its operator lists, and refuses a call that names any other. For dati.gov.it, opendata.swiss and govdata.de, it reads the portal at the address of that portal's API. A portal may redirect a call, at most five times, and only to a portal on the same list.";
-const OTHER_PLACES = 'Other places may have a CKAN portal that can be reached by its address. This server has no list of CKAN portals, and no search for them.';
+const OTHER_PLACES = 'Other places may have a CKAN portal that can be reached by its address, if the operator lists it. This server has no list of CKAN portals, and no search for them.';
 
 interface Setup {
   readonly socrata: Stub;
@@ -231,7 +231,7 @@ test('CKAN approval: --allow ckan loads it with no form; --allow server:socrata 
 test('CKAN statement: one is shown when it is carried for the server\'s host, and says which server', async () => {
   const s = await setup();
   const statement = { host: new URL(s.ckan.url).host, text: 'A fixture statement.', url: 'https://operator.example/statement', readOn: '2026-01-02' };
-  const runtime = createRuntime(s.catalog, { ckanStatement: statement } as RuntimeOptions);
+  const runtime = createRuntime(s.catalog, { ckanStatement: statement });
   const c = await connect(runtime, { era: 'modern', answer: decline });
   try {
     await c.call('load_source', { alias: CKAN });
