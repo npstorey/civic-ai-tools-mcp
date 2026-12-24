@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createCatalog, type Catalog } from '../dist/catalog.js';
-import { SocrataClient } from '../dist/client.js';
+import { ServerClient } from '../dist/client.js';
 import { describeSource } from '../dist/describe.js';
 import { createRuntime, type RuntimeOptions } from '../dist/server.js';
 import { LOAD, NOT_DEFAULT_SERVER } from '../dist/words.js';
@@ -35,7 +35,7 @@ async function withStub(
 ): Promise<void> {
   const stub = await startStub(options.stub);
   const catalog = createCatalog({ server: options.server ?? stub.url });
-  const client = new SocrataClient({ endpoint: catalog.server, name: pkg.name, version: pkg.version });
+  const client = new ServerClient({ endpoint: catalog.server, name: pkg.name, version: pkg.version });
   const runtime = createRuntime(catalog, { ...options.runtime, client });
   const opened: Connection[] = [];
   try {

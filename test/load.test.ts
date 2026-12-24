@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { EMPTY_ALLOW, firstSentence, type AllowList } from '../dist/approval.js';
 import { createCatalog, type Catalog } from '../dist/catalog.js';
-import { SocrataClient } from '../dist/client.js';
+import { ServerClient } from '../dist/client.js';
 import { createRuntime, type Runtime, type RuntimeOptions } from '../dist/server.js';
 import { APPROVAL_FORM, CALL, LOAD } from '../dist/words.js';
 import { at } from './root.js';
@@ -31,7 +31,7 @@ interface Setup {
 async function setup(options: Omit<RuntimeOptions, 'client'> = {}): Promise<Setup> {
   const stub = await startStub();
   const catalog = createCatalog({ server: stub.url });
-  const client = new SocrataClient({ endpoint: catalog.server, name: pkg.name, version: pkg.version });
+  const client = new ServerClient({ endpoint: catalog.server, name: pkg.name, version: pkg.version });
   const runtime = createRuntime(catalog, { ...options, client });
   const open: Connection[] = [];
   return {
@@ -183,22 +183,36 @@ for (const era of ERAS) {
 
 test('AC3 (2025 era): no answer within the bound is no answer, by the server\'s own bound; nothing is sent', async () => {
   const s = await setup({ boundMs: 50 });
+  // Events are ordered, not timed: the person's answer waits until the load's result has come. A bound that does not hold
+  // leaves the load waiting for the answer, so the guard gives the answer then, and the test fails.
+  let give = (): void => undefined;
+  const mayAnswer = new Promise<void>((resolve) => (give = resolve));
+  const events: string[] = [];
+  const guard = setTimeout(give, 10_000);
   try {
     const c = await s.open({
       era: 'legacy',
       answer: async () => {
-        await new Promise((r) => setTimeout(r, 300));
+        events.push('asked');
+        await mayAnswer;
+        events.push('answered');
         return accept()();
       },
     });
-    const started = Date.now();
     const r = await c.call('load_source', { alias: PACK });
+    events.push('result');
+    assert.deepEqual(events, ['asked', 'result'], 'the result came at the bound, not with the late answer');
     assert.equal(r.text, withLine(s.catalog, LOAD.noAnswer(PACK, 1)));
-    assert.ok(Date.now() - started < 250, 'the result came at the bound, not with the late answer');
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    give();
+    await mayAnswer;
+    // A whole exchange on the same connection, after the late answer.
+    await c.call('describe_source', { alias: PACK });
+    assert.deepEqual(events, ['asked', 'result', 'answered']);
     assert.equal(s.stub.requests.length, 0);
     assert.equal(s.runtime.state.loaded.size, 0);
   } finally {
+    clearTimeout(guard);
+    give();
     await s.done();
   }
 });
@@ -439,14 +453,14 @@ test('D3: the pack\'s guidance names its own tools, never the base server\'s, an
 test('Statement: filled with a fixture for the configured host, the form quotes it with its address and date', async () => {
   const stub = await startStub();
   const catalog = createCatalog({ server: stub.url });
-  const client = new SocrataClient({ endpoint: catalog.server, name: pkg.name, version: pkg.version });
+  const client = new ServerClient({ endpoint: catalog.server, name: pkg.name, version: pkg.version });
   const fixture = { host: catalog.server.host, text: 'A fixture statement of what is kept.', url: 'https://operator.example/statement', readOn: '2026-01-02' };
   const runtime = createRuntime(catalog, { client, statement: fixture });
   const c = await connect(runtime, { era: 'modern', answer: decline });
   try {
     await c.call('load_source', { alias: PACK });
     const message = c.forms[0]?.message ?? '';
-    assert.ok(message.includes(APPROVAL_FORM.serverStatement(catalog.server.host, fixture.text, fixture.readOn, fixture.url)), message);
+    assert.ok(message.includes(APPROVAL_FORM.serverStatement('socrata', catalog.server.host, fixture.text, fixture.readOn, fixture.url)), message);
     assert.equal(stub.requests.length, 0);
   } finally {
     await c.close();

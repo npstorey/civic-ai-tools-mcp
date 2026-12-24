@@ -3,7 +3,7 @@
     {
       "name": "find_source",
       "title": "Find a civic data source",
-      "description": "Search the civic-ai-tools inventory of civic data sources for the ones this server can call: 93 inventory entries, the Socrata server and 92 portal packs over it, each pack fixed to one Socrata portal. The search reads each entry's name and description, which name a portal, its place and the kinds of records it publishes, not single datasets: words for one dataset find the portals that may hold it. Returns up to 10 entries, best match first, each with its alias, name and one line. Reads only the inventory file this server carries, and contacts no source. The inventory's other 7 entries are not callable in this version, and find_source does not return them. The servers in the civic-ai-tools directory, a separate list that is not part of the inventory, are not reached by this server.",
+      "description": "Search the civic-ai-tools inventory of civic data sources for the ones this server can call: 94 inventory entries, which are the Socrata server, 92 portal packs over it, each pack fixed to one Socrata portal, and the CKAN server, whose calls each name one CKAN portal. The search reads each entry's name and description, which name a portal, its place and the kinds of records it publishes, not single datasets: words for one dataset find the portals that may hold it. Returns up to 10 entries, best match first, each with its alias, name and one line. Reads only the inventory file this server carries, and contacts no source. The inventory's other 6 entries are not callable in this version, and find_source does not return them. The servers in the civic-ai-tools directory, a separate list that is not part of the inventory, are not reached by this server.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -74,7 +74,7 @@
     {
       "name": "call_tool",
       "title": "Call a loaded source's tool",
-      "description": "Call one tool of a source that load_source loaded. \"name\" is the tool's full name as load_source listed it (<alias>__<tool>); \"arguments\" are that tool's arguments, as its schema in the load_source result states them. A call to a source that is not loaded, or outside the one portal a portal pack reads, is refused before anything is sent. A result over 50,000 characters is made to fit, and the result says so: JSON with rows is cut by rows, and any other text is cut by characters.",
+      "description": "Call one tool of a source that load_source loaded. \"name\" is the tool's full name as load_source listed it (<alias>__<tool>); \"arguments\" are that tool's arguments, as its schema in the load_source result states them. A call to a source that is not loaded, or outside the one portal a portal pack reads, is refused before anything is sent. So is a call to the CKAN server with SQL that is not one SELECT or WITH statement. A result over 50,000 characters is made to fit, and the result says so: JSON with rows is cut by rows, and any other text is cut by characters.",
       "inputSchema": {
         "type": "object",
         "properties": {

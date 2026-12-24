@@ -7,15 +7,17 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { CALL_TIME_LIMIT_MS, ClientError, MAX_IN_FLIGHT, REFUSAL_MESSAGE_MAX_CHARS, SocrataClient, retryAfterSeconds } from '../dist/client.js';
-import { CLIENT } from '../dist/words.js';
+import { CALL_TIME_LIMIT_MS, ClientError, MAX_IN_FLIGHT, REFUSAL_MESSAGE_MAX_CHARS, ServerClient, retryAfterSeconds } from '../dist/client.js';
+import { clientWords } from '../dist/words.js';
 import { at } from './root.js';
 import { rowsResult, SESSION_ID, startStub, type Stub } from './stub.js';
 
+const CLIENT = clientWords('socrata');
+
 const pkg = JSON.parse(readFileSync(at('package.json'), 'utf8')) as { name: string; version: string };
 
-function clientFor(stub: Stub, extra: Partial<ConstructorParameters<typeof SocrataClient>[0]> = {}): SocrataClient {
-  return new SocrataClient({ endpoint: new URL(stub.url), name: pkg.name, version: pkg.version, ...extra });
+function clientFor(stub: Stub, extra: Partial<ConstructorParameters<typeof ServerClient>[0]> = {}): ServerClient {
+  return new ServerClient({ endpoint: new URL(stub.url), name: pkg.name, version: pkg.version, ...extra });
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -237,7 +239,7 @@ test('C4 (e): a server that never answers the handshake yields the time-limit se
   server.on('connection', (s) => sockets.add(s));
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const { port } = server.address() as AddressInfo;
-  const client = new SocrataClient({ endpoint: new URL(`http://127.0.0.1:${port}/mcp`), name: 'n', version: 'v', timeLimitMs: 300 });
+  const client = new ServerClient({ endpoint: new URL(`http://127.0.0.1:${port}/mcp`), name: 'n', version: 'v', timeLimitMs: 300 });
   try {
     const started = performance.now();
     await assert.rejects(client.firstContact(), (err: unknown) => err instanceof ClientError && err.failure === 'time-limit' && err.sentence === CLIENT.timeLimit(1));

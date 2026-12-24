@@ -7,8 +7,8 @@ import { McpServer, fromJsonSchema, type CallToolResult } from '@modelcontextpro
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { allowedLines, Approvals, EMPTY_ALLOW, resolveAllow, type AllowList, type ApprovalOptions } from './approval.js';
 import { callTool, RESULT_CUT_CHARS } from './call.js';
-import { createCatalog, type Catalog } from './catalog.js';
-import { endSessionOnExit, SocrataClient } from './client.js';
+import { addressOf, createCatalog, type Catalog } from './catalog.js';
+import { endSessionOnExit, ServerClient } from './client.js';
 import { describeSource } from './describe.js';
 import { SidecarError } from './inventory.js';
 import { FIND_TOP, findSources } from './find.js';
@@ -16,8 +16,9 @@ import { loadSource, type LoadContext } from './load.js';
 import { byteSize, logConnection, logStartup, logTool } from './log.js';
 import { loadRouterBuild, pinnedRouter, type RouterBuild } from './router.js';
 import { parseSettings, SettingsError, type Settings } from './settings.js';
+import type { ServerKind } from './servers.js';
 import { SourceState } from './state.js';
-import { HOSTED_STATEMENT } from './statement.js';
+import { HOSTED_CKAN_STATEMENT, HOSTED_STATEMENT } from './statement.js';
 import { CALL_TOOL, DESCRIBE_TOOL, FIND_TOOL, LOAD_TOOL, SETTINGS } from './words.js';
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
@@ -27,24 +28,34 @@ const REACHES_OUT = { readOnlyHint: false, destructiveHint: false, openWorldHint
 
 const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] });
 
-/** What every connection's server instance stands on, once per process: the catalog, the loaded sources, the one
- *  client to the Socrata server and the approvals. */
+/** What every connection's server instance stands on, once per process: the catalog, the loaded sources, one client
+ *  for each server and the approvals. */
 export type Runtime = LoadContext;
 
 export interface RuntimeOptions extends ApprovalOptions {
   /** The client to the Socrata server; one to `catalog.server` by default, which sends nothing until it is used. */
-  readonly client?: LoadContext['client'];
+  readonly client?: LoadContext['clients']['socrata'];
+  /** The client to the CKAN server; one to `catalog.ckanServer` by default, which sends nothing until it is used. */
+  readonly ckanClient?: LoadContext['clients']['ckan'];
   readonly allow?: AllowList;
 }
 
+/** The client to one server, at the address the catalog holds. It opens its connection at the first call that needs it. */
+function clientTo(catalog: Catalog, kind: ServerKind): ServerClient {
+  return new ServerClient({ kind, endpoint: addressOf(catalog, kind), name: catalog.info.name, version: catalog.info.version });
+}
+
 export function createRuntime(catalog: Catalog, options: RuntimeOptions = {}): Runtime {
-  const client = options.client ?? new SocrataClient({ endpoint: catalog.server, name: catalog.info.name, version: catalog.info.version });
+  const clients = { socrata: options.client ?? clientTo(catalog, 'socrata'), ckan: options.ckanClient ?? clientTo(catalog, 'ckan') };
   const approvals = new Approvals(options.allow ?? EMPTY_ALLOW, {
     ...(options.boundMs === undefined ? {} : { boundMs: options.boundMs }),
     ...(options.now === undefined ? {} : { now: options.now }),
-    statement: 'statement' in options ? options.statement : HOSTED_STATEMENT,
+    statements: {
+      socrata: 'statement' in options ? options.statement : HOSTED_STATEMENT,
+      ckan: 'ckanStatement' in options ? options.ckanStatement : HOSTED_CKAN_STATEMENT,
+    },
   });
-  return { catalog, state: new SourceState(), client, approvals };
+  return { catalog, state: new SourceState(), clients, approvals };
 }
 
 /** One server instance, for one connection, over the process's runtime. */
@@ -172,11 +183,12 @@ export async function main(argv: readonly string[]): Promise<void> {
     return;
   }
   logStartup(catalog.provenanceLine, SETTINGS.allowed(allowedLines(allow)));
-  // The process's one client to the Socrata server: it opens its connection at the first call that needs it, never
-  // here, and ends its session when the process ends.
-  const client = new SocrataClient({ endpoint: catalog.server, name: catalog.info.name, version: catalog.info.version });
-  endSessionOnExit(client);
-  const runtime = createRuntime(catalog, { client, allow });
+  // The process's clients, one for each server: each opens its connection at the first call that needs it, never here,
+  // and ends its session when the process ends.
+  const client = clientTo(catalog, 'socrata');
+  const ckanClient = clientTo(catalog, 'ckan');
+  endSessionOnExit([client, ckanClient]);
+  const runtime = createRuntime(catalog, { client, ckanClient, allow });
   let connections = 0;
   serveStdio(() => createServer(runtime, (connections += 1)));
 }

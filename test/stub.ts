@@ -8,6 +8,8 @@ import { at } from './root.js';
 
 export interface Recorded {
   readonly method: string;
+  /** The path and query asked for. */
+  readonly path: string | undefined;
   readonly rpc: string;
   readonly userAgent: string | undefined;
   readonly sessionId: string | undefined;
@@ -34,6 +36,8 @@ export interface RawReply {
   readonly cut?: 'before' | 'headers' | 'body';
   /** Further headers. */
   readonly headers?: Readonly<Record<string, string>>;
+  /** Bytes written to the connection in place of an HTTP answer. The connection is then closed, or left open. */
+  readonly bytes?: { readonly text: string; readonly end: boolean };
 }
 
 export interface StubOptions {
@@ -66,6 +70,15 @@ interface Fixture {
 
 export const FIXTURE: Fixture = JSON.parse(readFileSync(at('test', 'fixtures', 'socrata-tools.json'), 'utf8')) as Fixture;
 
+/** The CKAN server's name, version and the seven tools this package offers, from the tools/list answer of the hosted
+ *  server at version 0.4.146. The stub answers with them when a test passes `CKAN_STUB`. */
+export const CKAN_FIXTURE: Pick<Fixture, 'serverInfo' | 'tools'> = JSON.parse(readFileSync(at('test', 'fixtures', 'ckan-tools.json'), 'utf8')) as Pick<Fixture, 'serverInfo' | 'tools'>;
+export const CKAN_STUB: StubOptions = {
+  serverInfo: CKAN_FIXTURE.serverInfo,
+  tools: CKAN_FIXTURE.tools,
+  call: () => ({ kind: 'result', result: { content: [{ type: 'text', text: 'a CKAN answer' }] } }),
+};
+
 type PromptResult = { readonly description: string; readonly messages: ReadonlyArray<{ role: string; content: { type: string; text: string } }> };
 
 /**
@@ -91,6 +104,10 @@ const promptFixture = (file: string): PromptResult => JSON.parse(readFileSync(at
 export const GUIDANCE: PromptResult = promptFixture(GUIDANCE_PROVENANCE.web.file);
 /** The Socrata server's skill-guidance prompt result, local variant. */
 export const GUIDANCE_LOCAL: PromptResult = promptFixture(GUIDANCE_PROVENANCE.local.file);
+
+const notCalled = (): Promise<never> => Promise.reject(new Error('a client that is not to be called was called'));
+/** A client that fails the test that uses it. */
+export const NOT_CALLED = { firstContact: notCalled, callTool: notCalled, getPrompt: notCalled };
 
 export const rowsResult = (rows: readonly unknown[]): Record<string, unknown> => ({
   content: [{ type: 'text', text: JSON.stringify({ data: rows, returned_rows: rows.length }) }],
@@ -132,6 +149,7 @@ export async function startStub(options: StubOptions = {}): Promise<Stub> {
       };
       requests.push({
         method: req.method ?? '',
+        path: req.url,
         rpc,
         userAgent: header('user-agent'),
         sessionId: header('mcp-session-id'),
@@ -159,6 +177,11 @@ export async function startStub(options: StubOptions = {}): Promise<Stub> {
       if (raw !== undefined) {
         // The cut comes a moment after the last byte, so that the client reads what was sent before it.
         const cut = (): unknown => setTimeout(() => res.destroy(), 20);
+        if (raw.bytes !== undefined) {
+          if (raw.bytes.end) res.socket?.end(raw.bytes.text);
+          else res.socket?.write(raw.bytes.text);
+          return;
+        }
         if (raw.cut === 'before') return void cut();
         if (raw.cut === 'headers') {
           res.socket?.write('HTTP/1.1 200 OK\r\ncontent-ty');

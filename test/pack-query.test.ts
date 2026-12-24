@@ -5,10 +5,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { callTool, type CallContext } from '../dist/call.js';
 import { createCatalog } from '../dist/catalog.js';
-import { SocrataClient } from '../dist/client.js';
+import { ServerClient } from '../dist/client.js';
 import { SourceState } from '../dist/state.js';
 import { CALL } from '../dist/words.js';
-import { startStub, type Stub } from './stub.js';
+import { NOT_CALLED, startStub, type Stub } from './stub.js';
 
 const NYC = 'data.cityofnewyork.us';
 const OWN = 'dg92-zbpx';
@@ -19,9 +19,9 @@ async function withPack(run: (ctx: CallContext, stub: Stub) => Promise<void>): P
   const catalog = createCatalog({ server: stub.url });
   const state = new SourceState();
   for (const alias of ['nyc_record', 'data_cityofnewyork_us', 'socrata']) state.loaded.add(alias);
-  const client = new SocrataClient({ endpoint: catalog.server, name: 'test', version: '0.0.0' });
+  const client = new ServerClient({ endpoint: catalog.server, name: 'test', version: '0.0.0' });
   try {
-    await run({ catalog, state, client }, stub);
+    await run({ catalog, state, clients: { socrata: client, ckan: NOT_CALLED } }, stub);
   } finally {
     await client.close();
     await stub.close();

@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { createCatalog } from '../dist/catalog.js';
 import { FIND_TOP } from '../dist/find.js';
-import { SocrataClient } from '../dist/client.js';
+import { ServerClient } from '../dist/client.js';
 import { composeGuidance } from '../dist/load.js';
 import { packFilterOf } from '../dist/pack-filter.js';
 import { createRuntime } from '../dist/server.js';
@@ -78,7 +78,8 @@ test('C5: the tool words say "inventory" and give the counts derived from the fi
   const server = raw.entries.find((e) => e.kind === 'server' && e.sourceId === 'socrata');
   assert.ok(server);
   const packs = raw.entries.filter((e) => e.kind === 'pack' && e.base === server.id).length;
-  const callable = packs + 1;
+  // The packs, the Socrata server and the CKAN server.
+  const callable = packs + 2;
   const notReached = raw.entries.length - callable;
   const catalog = createCatalog({});
   assert.deepEqual(catalog.counts, { callable, packs, notReached });
@@ -139,7 +140,7 @@ test('P4 words: decline, cancel and no answer each have their own text, and each
 test('P4 words: the pack guidance names no other portal on a line that names the pack\'s tools', async () => {
   const stub = await startStub();
   const catalog = createCatalog({ server: stub.url });
-  const client = new SocrataClient({ endpoint: catalog.server, name: 'test', version: '0.0.0' });
+  const client = new ServerClient({ endpoint: catalog.server, name: 'test', version: '0.0.0' });
   const runtime = createRuntime(catalog, { client });
   try {
     for (const entry of catalog.byAlias.values()) {

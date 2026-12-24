@@ -1,5 +1,5 @@
-// load_source's work: the approval step (src/approval.ts), then, once approved, the pins check at first contact and
-// the source's guidance from the Socrata server, and the result: plain prose (what was loaded, how it was approved,
+// load_source's work: the approval step (src/approval.ts), then, once approved, the check of its server at first
+// contact and, for a Socrata source, the guidance from the Socrata server, and the result: plain prose (what was loaded, how it was approved,
 // a pack's portal rule, the citation, the run's provenance line, the guidance), then the tools' full names, then
 // their schemas. A source already loaded is named and nothing is sent. Every result ends with, or carries, the run's
 // provenance line.
@@ -9,20 +9,23 @@
 // guidance block for that portal (with the portal's own section), then the router's lock section, both naming the
 // pack's own tools. The served text is the server's, for every portal; the lock section, last, says what of it does
 // not apply. A line that would name a tool the pack does not offer is left out.
+//
+// The CKAN server's guidance is the router's own text: no request is made for it.
 import type { CallToolResult, InputRequiredResult, ServerContext } from '@modelcontextprotocol/server';
 import type { CivicGuidanceContext, CivicManifestEntry, SourceView } from '@typedstandards/civic-typed-router';
 import { approve, serverOf, type ApprovalConnection, type Approvals, type ApprovedBy } from './approval.js';
 import { pinsRefusal, type CallContext } from './call.js';
-import type { Catalog } from './catalog.js';
-import { ClientError, type SocrataClient } from './client.js';
-import { portalOf } from './describe.js';
+import { serverKindOf, type Catalog } from './catalog.js';
+import { ClientError, type ServerClient } from './client.js';
+import { ckanPortals, portalOf } from './describe.js';
 import { byteSize, logLoad, type LoadOutcomeName } from './log.js';
 import { packFilterOf } from './pack-filter.js';
-import { LOAD } from './words.js';
+import type { ServerKind } from './servers.js';
+import { CKAN, LOAD } from './words.js';
 
 /** What load_source and call_tool stand on for the life of the process. */
 export interface LoadContext extends CallContext {
-  readonly client: Pick<SocrataClient, 'firstContact' | 'callTool' | 'getPrompt'>;
+  readonly clients: Readonly<Record<ServerKind, Pick<ServerClient, 'firstContact' | 'callTool' | 'getPrompt'>>>;
   readonly approvals: Approvals;
 }
 
@@ -61,7 +64,7 @@ export async function composeGuidance(ctx: LoadContext, entry: CivicManifestEntr
     publicationHost: null,
     // The router asks for the web variant; this package runs in a local client, so it asks for the local one.
     fetchPrompt: async (name, args) => {
-      const served = await ctx.client.getPrompt(name, name === GUIDANCE_PROMPT ? { ...args, modality: GUIDANCE_MODALITY } : args);
+      const served = await ctx.clients[serverKindOf(catalog, entry)].getPrompt(name, name === GUIDANCE_PROMPT ? { ...args, modality: GUIDANCE_MODALITY } : args);
       fetched = true;
       return served;
     },
@@ -94,21 +97,24 @@ function approvedWords(ctx: LoadContext, entry: CivicManifestEntry, by: Approved
 
 /** The load result's text, once the source is approved, its server checked and its guidance read. The guidance's
  *  heading says whose it is: the Socrata server's when it was read, else the router's built-in text, which the router
- *  gives when the server's guidance request fails. */
+ *  gives when the server's guidance request fails; for the CKAN server, always the router's. */
 function loadedText(ctx: LoadContext, entry: CivicManifestEntry, by: ApprovedBy, guidance: { text: string; fetched: boolean }): string {
   const { catalog } = ctx;
   const tools = catalog.router.entryToolsInView(entry, catalog.loaded.router.aliasedView);
   const filter = packFilterOf(entry);
+  const ckan = serverKindOf(catalog, entry) === 'ckan';
+  const heading = ckan ? LOAD.guidanceHeadingCkan : guidance.fetched ? LOAD.guidanceHeading : LOAD.guidanceHeadingBuiltIn;
   const prose = [
     LOAD.loaded(entry.alias, entry.displayName, approvedWords(ctx, entry, by)),
     ...(filter === undefined ? [] : [LOAD.portalRule(filter.portal, filter.datasetId)]),
+    ...(ckan ? [...ckanPortals(catalog), CKAN.sqlLimit] : []),
     ...(entry.prompt?.citation === undefined ? [] : [LOAD.citation(entry.prompt.citation)]),
     LOAD.noRecord,
     catalog.provenanceLine,
   ];
   return [
     prose.join('\n'),
-    `${guidance.fetched ? LOAD.guidanceHeading(entry.alias) : LOAD.guidanceHeadingBuiltIn(entry.alias)}\n\n${guidance.text}`,
+    `${heading(entry.alias)}\n\n${ckan ? `${LOAD.guidanceIntroCkan}\n\n` : ''}${guidance.text}`,
     `${LOAD.toolsHeading}\n${tools.map((t) => `- ${t.function.name}`).join('\n')}`,
     `${LOAD.schemasHeading}\n${tools.map((t) => `${t.function.name}:\n${JSON.stringify(t)}`).join('\n\n')}`,
   ].join('\n\n');
@@ -148,7 +154,14 @@ export async function loadSource(
     case 'no-answer':
       return done('no-answer', outcome(LOAD.noAnswer(entry.alias, ctx.approvals.boundSeconds)));
     case 'needs-allow':
-      return done('needs-allow', outcome(LOAD.needsAllow(entry.alias, { alias: server?.alias ?? entry.alias, name: server?.displayName ?? entry.displayName })));
+      return done(
+        'needs-allow',
+        outcome(
+          serverKindOf(catalog, entry) === 'ckan'
+            ? LOAD.needsAllowCkan(entry.alias)
+            : LOAD.needsAllow(entry.alias, { alias: server?.alias ?? entry.alias, name: server?.displayName ?? entry.displayName }),
+        ),
+      );
     case 'approved':
       break;
   }

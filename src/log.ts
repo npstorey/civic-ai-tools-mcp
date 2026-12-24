@@ -1,13 +1,14 @@
 // Logs: stderr only, one line per event. Names and sizes, never a query's text, an argument's value or a result.
 // The field types hold that line: a tool event carries a tool name from a fixed set and numbers or booleans.
+import type { ServerKind } from './servers.js';
 
 /** The tools a log line may name. */
 export type ToolName = 'find_source' | 'describe_source';
 
-/** The HTTP methods a request to the Socrata server may use. */
+/** The HTTP methods a request to a server may use. */
 export type HttpMethod = 'POST' | 'DELETE' | 'GET' | 'OTHER';
 
-/** The JSON-RPC methods a request to the Socrata server may carry, from a fixed set: never a value. */
+/** The JSON-RPC methods a request to a server may carry, from a fixed set: never a value. */
 export type RpcName =
   | 'initialize'
   | 'notifications/initialized'
@@ -51,17 +52,17 @@ export function logTool(tool: ToolName, f: LogFields): void {
   write(`tool name=${tool}${fields(f)}`);
 }
 
-/** The run's requests to the Socrata server so far, by JSON-RPC method name. */
+/** The run's requests so far, to either server, by JSON-RPC method name. */
 const requestsByRpc = new Map<RpcName, number>();
 
-/** One request to the Socrata server, when it ends: its methods, its count, status and time. It is added to the
- *  run's tally, which `logRequestTotals` writes. */
-export function logUpstream(method: HttpMethod, rpc: RpcName, f: LogFields): void {
+/** One request to a server, when it ends: its methods, its count among that server's requests, status and time, and
+ *  which server it went to. It is added to the run's tally, which `logRequestTotals` writes. */
+export function logUpstream(server: ServerKind, method: HttpMethod, rpc: RpcName, f: LogFields): void {
   requestsByRpc.set(rpc, (requestsByRpc.get(rpc) ?? 0) + 1);
-  write(`upstream method=${method} rpc=${rpc}${fields(f)}`);
+  write(`upstream method=${method} rpc=${rpc}${fields(f)} server=${server}`);
 }
 
-/** The run's request count, once, when the process ends: the total of requests sent to the Socrata server and the
+/** The run's request count, once, when the process ends: the total of requests sent to both servers and the
  *  count per JSON-RPC method name (`rpc.<name>`, from the fixed set), in the order first sent. A run that sent
  *  nothing writes `total=0`. */
 export function logRequestTotals(): void {
@@ -75,7 +76,7 @@ export function byteSize(value: unknown): number {
 }
 
 /** How a call_tool call ended, from a fixed set. */
-export type CallOutcomeName = 'sent' | 'not-a-name' | 'unknown-name' | 'not-loaded' | 'pack-refused' | 'pins-differ' | 'client-failed';
+export type CallOutcomeName = 'sent' | 'not-a-name' | 'unknown-name' | 'not-loaded' | 'pack-refused' | 'ckan-refused' | 'pins-differ' | 'client-failed';
 
 /** One call_tool call: its outcome, and sizes, counts and time. */
 export function logCall(outcome: CallOutcomeName, f: LogFields): void {

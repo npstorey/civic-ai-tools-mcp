@@ -45,7 +45,7 @@ for (const [golden, alias] of FORMS) {
       try {
         await c.call('load_source', { alias });
         const message = c.forms[0]?.message ?? '';
-        assert.ok(message.includes(APPROVAL_FORM.serverStatement(HOSTED_STATEMENT.host, PASSAGE, READ_ON, PAGE)), message);
+        assert.ok(message.includes(APPROVAL_FORM.serverStatement('socrata', HOSTED_STATEMENT.host, PASSAGE, READ_ON, PAGE)), message);
         assertGolden(golden, `${message}\n`);
       } finally {
         await c.close();

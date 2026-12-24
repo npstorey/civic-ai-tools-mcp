@@ -72,5 +72,6 @@ export async function loadRouterBuild(dir: string): Promise<RouterBuild> {
   const missing = REQUIRED.filter((name) => typeof loaded[name] !== 'function');
   if (missing.length > 0) throw new Error(`the build does not export ${missing.join(', ')}`);
   if (!isRecord(loaded.SOCRATA_ENTRY)) throw new Error('the build does not export SOCRATA_ENTRY');
+  if (typeof loaded.CKAN_SERVER_SOURCE_ID !== 'string') throw new Error('the build does not export CKAN_SERVER_SOURCE_ID');
   return { module: loaded as unknown as RouterModule, version, path: root };
 }

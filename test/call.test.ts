@@ -5,11 +5,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { callTool, cutText, RESULT_CUT_CHARS, type CallContext, type CallResult } from '../dist/call.js';
 import { createCatalog } from '../dist/catalog.js';
-import { SocrataClient } from '../dist/client.js';
+import { ServerClient } from '../dist/client.js';
 import { SourceState } from '../dist/state.js';
 import { CALL, CALL_TOOL } from '../dist/words.js';
 import { at } from './root.js';
-import { FIXTURE, rowsResult, startStub, type CallReply, type Stub, type StubOptions } from './stub.js';
+import { FIXTURE, NOT_CALLED, rowsResult, startStub, type CallReply, type Stub, type StubOptions } from './stub.js';
 
 const pkg = JSON.parse(readFileSync(at('package.json'), 'utf8')) as { name: string; version: string };
 const NYC = 'data.cityofnewyork.us';
@@ -17,7 +17,7 @@ const NYC = 'data.cityofnewyork.us';
 interface Harness {
   readonly stub: Stub;
   readonly ctx: CallContext;
-  readonly client: SocrataClient;
+  readonly client: ServerClient;
   done(): Promise<void>;
 }
 
@@ -26,11 +26,11 @@ async function harness(loaded: readonly string[], options: StubOptions = {}): Pr
   const catalog = createCatalog({ server: stub.url });
   const state = new SourceState();
   for (const alias of loaded) state.loaded.add(alias);
-  const client = new SocrataClient({ endpoint: catalog.server, name: pkg.name, version: pkg.version });
+  const client = new ServerClient({ endpoint: catalog.server, name: pkg.name, version: pkg.version });
   return {
     stub,
     client,
-    ctx: { catalog, state, client },
+    ctx: { catalog, state, clients: { socrata: client, ckan: NOT_CALLED } },
     done: async () => {
       await client.close();
       await stub.close();

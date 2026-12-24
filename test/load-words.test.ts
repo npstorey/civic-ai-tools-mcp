@@ -9,14 +9,16 @@ import { readFileSync } from 'node:fs';
 import { resolveAllow } from '../dist/approval.js';
 import { createCatalog } from '../dist/catalog.js';
 import type { ObservedBase } from '@typedstandards/civic-typed-router';
-import { ClientError, SocrataClient } from '../dist/client.js';
+import { ClientError, ServerClient } from '../dist/client.js';
 import type { LoadContext } from '../dist/load.js';
 import { packFilterOf } from '../dist/pack-filter.js';
 import { createRuntime } from '../dist/server.js';
-import { CLIENT, LOAD } from '../dist/words.js';
+import { clientWords, LOAD } from '../dist/words.js';
 import { at } from './root.js';
 import { connect } from './mcp.js';
 import { FIXTURE, startStub } from './stub.js';
+
+const CLIENT = clientWords('socrata');
 
 const pkg = JSON.parse(readFileSync(at('package.json'), 'utf8')) as { name: string; version: string };
 const PORTAL_PACK = 'data_cityofnewyork_us';
@@ -38,7 +40,7 @@ const NO_RECORD = 'Answers through this server carry no signed record yet. Answe
 async function loadTexts(aliases: readonly string[]): Promise<Map<string, string>> {
   const stub = await startStub();
   const catalog = createCatalog({ server: stub.url });
-  const client = new SocrataClient({ endpoint: catalog.server, name: pkg.name, version: pkg.version });
+  const client = new ServerClient({ endpoint: catalog.server, name: pkg.name, version: pkg.version });
   const runtime = createRuntime(catalog, { client, allow: resolveAllow(aliases, catalog) });
   const c = await connect(runtime, { era: 'legacy' });
   const out = new Map<string, string>();
@@ -88,7 +90,7 @@ test('P5 C5c: the load result says answers carry no signed record yet, and the w
 const FALLBACK = "the router's built-in guidance, because the Socrata server's guidance could not be read";
 
 /** A client whose first contact matches the pins and whose guidance request fails with `failure`. */
-function failingGuidanceClient(failure: ClientError): LoadContext['client'] {
+function failingGuidanceClient(failure: ClientError): LoadContext['clients']['socrata'] {
   return {
     firstContact: async () => ({
       observed: { serverName: FIXTURE.serverInfo.name, serverVersion: FIXTURE.serverInfo.version, tools: FIXTURE.tools as ObservedBase['tools'] },

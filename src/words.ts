@@ -1,9 +1,15 @@
 // Every model-facing and person-facing string of the package. Counts arrive as arguments, derived from the
 // inventory file; no string here holds a number (test/words.test.ts).
+import type { ServerKind } from './servers.js';
+
+/** Each server's name in a sentence, after "the". */
+export const SERVER_NAME: Readonly<Record<ServerKind, string>> = { socrata: 'Socrata server', ckan: 'CKAN server' };
+/** The same where a person first meets the server: on the form and in describe_source. */
+const MCP_SERVER_NAME: Readonly<Record<ServerKind, string>> = { socrata: 'Socrata MCP server', ckan: 'CKAN MCP server' };
 
 /** Counts derived from the loaded inventory. */
 export interface InventoryCounts {
-  /** Entries this server can call: the Socrata server and its portal packs. */
+  /** Entries this server can call: the Socrata server, its portal packs, and the CKAN server. */
   readonly callable: number;
   /** Of those, the portal packs. */
   readonly packs: number;
@@ -22,7 +28,7 @@ export const DIRECTORY_NOT_REACHED =
 export const FIND_TOOL = {
   title: 'Find a civic data source',
   description: (c: InventoryCounts, top: number): string =>
-    `Search the civic-ai-tools inventory of civic data sources for the ones this server can call: ${c.callable} inventory entries, the Socrata server and ${c.packs} portal packs over it, each pack fixed to one Socrata portal. ` +
+    `Search the civic-ai-tools inventory of civic data sources for the ones this server can call: ${c.callable} inventory entries, which are the Socrata server, ${c.packs} portal packs over it, each pack fixed to one Socrata portal, and the CKAN server, whose calls each name one CKAN portal. ` +
     `The search reads each entry's name and description, which name a portal, its place and the kinds of records it publishes, not single datasets: words for one dataset find the portals that may hold it. ` +
     `Returns up to ${top} entries, best match first, each with its alias, name and one line. ` +
     `Reads only the inventory file this server carries, and contacts no source. ` +
@@ -60,17 +66,18 @@ export const DESCRIBE_RESULT = {
       ? `Place: ${names.join(', ')} (country ${country}, level ${level}).`
       : `Place: no place named (country ${country}, level ${level}).`,
   placeNotStated: 'Place: not stated in the inventory.',
-  runsServer: (host: string): string =>
-    `Where it runs: a remote Socrata MCP server at ${host}, the address this package is set to reach. It sends each query on to the Socrata portal the query names.`,
+  runsServer: (kind: ServerKind, host: string): string =>
+    `Where it runs: a remote ${MCP_SERVER_NAME[kind]} at ${host}, the address this package is set to reach. It sends each query on to the ${kind === 'ckan' ? 'CKAN' : 'Socrata'} portal the query names.`,
   runsPack: (baseName: string, baseAlias: string, host: string, portal: string, dataset: string | undefined): string =>
     `Where it runs: through ${baseName} (alias ${baseAlias}), a remote server at ${host}, the address this package is set to reach, which sends each query on to the portal ${portal}` +
     (dataset === undefined ? '.' : `, reading its one dataset ${dataset}.`),
   runsNotStated: 'Where it runs: not stated in the inventory.',
+  portals: (hosts: string, otherPlaces: string): string => `Portals a call can reach: ${hosts} ${otherPlaces}`,
   receivers: (lines: readonly string[]): string =>
     `Who receives a call's arguments, in the order the data flows:\n${lines.map((l) => `- ${l}`).join('\n')}`,
   receiversNotStated: "Who receives a call's arguments: not stated in the inventory.",
-  serverOperator:
-    'The operator of the Socrata MCP server. The inventory states no logging facts for it; it leaves them to that operator\'s own statement.',
+  serverOperator: (kind: ServerKind): string =>
+    `The operator of the ${MCP_SERVER_NAME[kind]}. The inventory states no logging facts for it; it leaves them to that operator's own statement.`,
   portalOperator: (portal: string | undefined): string =>
     `The operator of ${portal === undefined ? 'the portal each query names' : `the portal ${portal}`}. The inventory states no logging facts for it; it leaves them to that operator's own statement.`,
   otherRole: (role: string): string =>
@@ -98,12 +105,15 @@ export interface ProvenanceFacts {
   readonly routerIsDefault: boolean;
   readonly serverAddress: string;
   readonly serverIsDefault: boolean;
+  readonly ckanServerAddress: string;
+  readonly ckanServerIsDefault: boolean;
 }
 
 export const NOT_DEFAULT_INVENTORY = "[not the release's default: an inventory file set with --inventory]";
 export const NOT_DEFAULT_ROUTER = "[not the release's default router]";
 export const NOT_DEFAULT_ROUTER_SET = "[not the release's default: a router build set with --router]";
 export const NOT_DEFAULT_SERVER = "[not the release's default: a server address set with --server]";
+export const NOT_DEFAULT_CKAN_SERVER = "[not the release's default: a server address set with --ckan-server]";
 
 /** The run's provenance: the startup line on stderr, the last line of every describe_source result, and a line of every
  *  load_source result and of the approval form. */
@@ -111,16 +121,18 @@ export function provenanceLine(p: ProvenanceFacts): string {
   const inventoryMark = p.inventoryIsDefault ? '' : ` ${NOT_DEFAULT_INVENTORY}`;
   const routerMark = p.routerIsDefault ? '' : ` ${p.routerFromSetting ? NOT_DEFAULT_ROUTER_SET : NOT_DEFAULT_ROUTER}`;
   const serverMark = p.serverIsDefault ? '' : ` ${NOT_DEFAULT_SERVER}`;
+  const ckanServerMark = p.ckanServerIsDefault ? '' : ` ${NOT_DEFAULT_CKAN_SERVER}`;
   return (
     `Inventory ${p.inventoryId} ${p.inventoryVersion} (canonical hash ${p.inventoryHash})${inventoryMark}; ` +
     `router ${p.routerVersion}${routerMark}; ` +
-    `Socrata server ${p.serverAddress}${serverMark}.`
+    `Socrata server ${p.serverAddress}${serverMark}; ` +
+    `CKAN server ${p.ckanServerAddress}${ckanServerMark}.`
   );
 }
 
 export const SETTINGS = {
   usage:
-    'Usage: civic-ai-tools-mcp [--inventory <path to an inventory file>] [--server <address of a Socrata MCP server>] [--router <path to a router build>] [--allow <alias> | --allow server:<alias>]...',
+    'Usage: civic-ai-tools-mcp [--inventory <path to an inventory file>] [--server <address of a Socrata MCP server>] [--ckan-server <address of a CKAN MCP server>] [--router <path to a router build>] [--allow <alias> | --allow server:<alias>]...',
   missingValue: (flag: string): string => `The setting ${flag} needs a value.`,
   unknown: (arg: string): string => `Unknown setting: ${arg}.`,
   repeated: (flag: string): string => `The setting ${flag} is given more than once.`,
@@ -131,9 +143,9 @@ export const SETTINGS = {
   sidecarUnreadable: (sidecar: string, reason: string): string =>
     `The sidecar ${sidecar} of the inventory file this package carries could not be read (${reason}). The server did not start, and sent nothing.`,
   routerFailed: (reason: string): string => `The router build set with --router could not be loaded: ${reason}`,
-  serverNotAddress: 'The setting --server needs a full address, such as https://example.org/mcp.',
-  serverScheme: 'The setting --server needs an https address; an http address is accepted only for this machine (localhost).',
-  serverCredential: 'The setting --server takes no user name or password in its address: this version reads no credential.',
+  serverNotAddress: (flag: string): string => `The setting ${flag} needs a full address, such as https://example.org/mcp.`,
+  serverScheme: (flag: string): string => `The setting ${flag} needs an https address; an http address is accepted only for this machine (localhost).`,
+  serverCredential: (flag: string): string => `The setting ${flag} takes no user name or password in its address: this version reads no credential.`,
   allowUnknown: (value: string): string =>
     `The setting --allow ${value} names no source this server can call. Give a source's alias as find_source returns it, or server:<alias> for every source on a server.`,
   allowUnknownServer: (value: string): string =>
@@ -142,49 +154,64 @@ export const SETTINGS = {
   allowed: (lines: readonly string[]): string => `Allowed by --allow: ${lines.length === 0 ? 'none' : lines.join(', ')}.`,
 } as const;
 
-/** The client's sentences for a call that has no result. Each says what was and was not sent. */
-export const CLIENT = {
+/** The client's sentences for a call that has no result, naming the server the client is to. Each says what was and was
+ *  not sent. */
+export const clientWords = (kind: ServerKind) => clientSentences(SERVER_NAME[kind]);
+
+const clientSentences = (server: string) => ({
   timeLimit: (seconds: number): string =>
-    `The Socrata server sent no answer within ${seconds} seconds, so this client stopped the call; it was not sent again. Try a smaller request, or try later.`,
+    `The ${server} sent no answer within ${seconds} seconds, so this client stopped the call; it was not sent again. Try a smaller request, or try later.`,
   busy: (retryAfterSeconds: number | undefined): string =>
-    'The Socrata server asked for fewer requests (it answered "too many requests"), so the call has no result, and this client did not send it again.' +
+    `The ${server} asked for fewer requests (it answered "too many requests"), so the call has no result, and this client did not send it again.` +
     (retryAfterSeconds === undefined
       ? ' The server gave no time to wait before the next request.'
       : ` The server asked that the next request wait ${retryAfterSeconds} ${retryAfterSeconds === 1 ? 'second' : 'seconds'}.`),
-  budget: (max: number): string => `This run's limit of ${max} requests to the Socrata server is reached, so the call was not sent.`,
+  budget: (max: number): string => `This run's limit of ${max} requests to the ${server} is reached, so the call was not sent.`,
   /** A call not sent: made after closing began, or still waiting to be sent when it did. */
-  closed: 'This server is ending its connection to the Socrata server, so the call was not sent.',
+  closed: `This server is ending its connection to the ${server}, so the call was not sent.`,
   /** A call that was sent, and not answered when the connection closed. */
   closedInFlight:
-    'This server ended its connection to the Socrata server while the call was in flight: the call was sent, no answer came back, and it was not sent again.',
-  http: (status: number): string => `The Socrata server answered with HTTP status ${status}, so the call has no result; it was not sent again.`,
+    `This server ended its connection to the ${server} while the call was in flight: the call was sent, no answer came back, and it was not sent again.`,
+  http: (status: number): string => `The ${server} answered with HTTP status ${status}, so the call has no result; it was not sent again.`,
   /** An answer to the call that the MCP SDK did not accept on this machine, such as one that fails the tool's output schema
    *  or is not a JSON-RPC message. */
   answerRejected:
-    'The Socrata server answered the call, but the MCP client on this machine rejected the answer, so the call has no result; it was not sent again.',
+    `The ${server} answered the call, but the MCP client on this machine rejected the answer, so the call has no result; it was not sent again.`,
   /** The same of an answer to the handshake or the tool list, which come before the call. */
   contactRejected:
-    'The Socrata server answered, but the MCP client on this machine rejected the answer while opening the connection, so the call was not sent.',
+    `The ${server} answered, but the MCP client on this machine rejected the answer while opening the connection, so the call was not sent.`,
   /** An answer to the call that ended with no message for it, such as HTTP 202 or an event stream that ends without one. */
   answerEmpty:
-    'The Socrata server answered, but its answer held no message this client could use for the call: the call was sent, whether it ran is not known, and it was not sent again.',
+    `The ${server} answered, but its answer held no message this client could use for the call: the call was sent, whether it ran is not known, and it was not sent again.`,
   /** The same of an answer to the handshake or the tool list. */
   contactEmpty:
-    'The Socrata server answered while this client was opening the connection, but its answer held no message this client could use, so the call was not sent.',
+    `The ${server} answered while this client was opening the connection, but its answer held no message this client could use, so the call was not sent.`,
   /** A connection that ended after the call was sent and before its answer was complete. */
   answerCut:
-    "The connection to the Socrata server ended before the server's answer was complete: the call was sent, whether it ran is not known, and it was not sent again.",
+    `The connection to the ${server} ended before the server's answer was complete: the call was sent, whether it ran is not known, and it was not sent again.`,
   /** The same during the handshake or the tool list. */
   contactCut:
-    "The connection to the Socrata server ended while this client was opening it, before the server's answer was complete, so the call was not sent.",
+    `The connection to the ${server} ended while this client was opening it, before the server's answer was complete, so the call was not sent.`,
+  /** Bytes that are not valid HTTP, in answer to the call. What sent them may be another program than the server. */
+  answerNotHttp:
+    `The ${server}'s address answered, but not with a valid HTTP response, so the call has no result: the call was sent, whether it ran is not known, and it was not sent again.`,
+  /** The same in answer to the handshake or the tool list. */
+  contactNotHttp:
+    `The ${server}'s address answered while this client was opening the connection, but not with a valid HTTP response, so the call was not sent.`,
+  /** A redirect in answer to the call. */
+  answerRedirect:
+    `The ${server} answered with a redirect, and this client sends requests only to the address it is set to, so the redirect was not followed: the call has no result, and it was not sent again.`,
+  /** The same in answer to the handshake or the tool list. */
+  contactRedirect:
+    `The ${server} answered with a redirect while this client was opening the connection, and this client sends requests only to the address it is set to, so the call was not sent.`,
   /** An error the MCP SDK made on this machine before the call was sent, such as an output schema it cannot use. */
   stoppedUnsent: 'The MCP client on this machine stopped the call with an error of its own, so the call was not sent.',
-  unreachable: 'The Socrata server could not be reached, so the call has no result; it was not sent again.',
+  unreachable: `The ${server} could not be reached, so the call has no result; it was not sent again.`,
   refused: (message: string): string =>
     message === ''
-      ? 'The Socrata server refused the call and gave no reason, so the call has no result; it was not sent again.'
-      : `The Socrata server refused the call: ${message}${/[.!?…]$/.test(message) ? '' : '.'} The call has no result; it was not sent again.`,
-} as const;
+      ? `The ${server} refused the call and gave no reason, so the call has no result; it was not sent again.`
+      : `The ${server} refused the call: ${message}${/[.!?…]$/.test(message) ? '' : '.'} The call has no result; it was not sent again.`,
+});
 
 /** call_tool's sentences. Each refusal says that nothing was sent. */
 export const CALL = {
@@ -217,6 +244,58 @@ export const CALL = {
     `This result was cut at ${limit} characters, so it ends mid-way and is not complete. Ask for fewer rows or fewer columns.`,
 } as const;
 
+/** The CKAN server's own sentences: what a call through it reaches, and the check of the server. */
+export const CKAN = {
+  /** What holds of the server at the release's default address only: its operator's list, and how it reads it. */
+  hosts:
+    'Each call names one portal, by its address, in server_url. The CKAN server reads only the portals its operator lists, and refuses a call that names any other. ' +
+    "For dati.gov.it, opendata.swiss and govdata.de, it reads the portal at the address of that portal's API. A portal may redirect a call, at most five times, and only to a portal on the same list.",
+  otherPlaces: 'Other places may have a CKAN portal that can be reached by its address, if the operator lists it. This server has no list of CKAN portals, and no search for them.',
+  /** The two in their place for a server at another address, `host`: its portals are its own. */
+  hostsElsewhere: (host: string, defaultHost: string): string =>
+    `Each call names one portal, by its address, in server_url. The CKAN server at ${host} decides which portals it reads. ` +
+    `What the inventory or the guidance says of a list of portals is said of the server at ${defaultHost}, the release's default address.`,
+  otherPlacesElsewhere:
+    'Other places may have a CKAN portal that can be reached by its address, if the CKAN server reads it. This server has no list of CKAN portals, and no search for them.',
+  /** After a cut: how to get the rest, for each tool that answers with rows. */
+  next: {
+    packageSearch: 'For more datasets, page with start and a smaller rows.',
+    relevantDatasets: 'Ask for a smaller limit, or use a narrower query.',
+    packageShow: 'ckan_list_resources lists the resources of a dataset, and its format_filter lists those of one format.',
+    listResources: 'To list the resources of one format, use format_filter.',
+    datastoreSearch: 'For more rows, ask for fewer fields, or page with offset.',
+    datastoreSql: 'For more rows, select fewer columns, or page with LIMIT and OFFSET.',
+  },
+  cutRows: (kept: number, total: number, limit: string, rows: { readonly unit: string; readonly next: string }): string =>
+    `This result was cut to its first ${kept} of ${total} ${rows.unit}, to stay within ${limit} characters. The fields beside the ${rows.unit} are the server's, for the whole answer. ${rows.next}`,
+  cutCharacters: (limit: string, next: string): string => `This result was cut at ${limit} characters, so it ends mid-way and is not complete. ${next}`,
+  serverCutRows: (kept: number, total: number, rows: { readonly unit: string; readonly next: string }): string =>
+    `The CKAN server cut this answer to its first ${kept} of ${total} ${rows.unit}, to stay within its own limit. ${rows.next}`,
+  serverCut: (rows: { readonly next: string }): string => `The CKAN server cut this answer to stay within its own limit, so it is not complete. ${rows.next}`,
+  sqlLimit: 'ckan_datastore_search_sql takes one SELECT or WITH statement that writes nothing. A call with any other SQL is not sent. Write a column or table named insert, update, delete, merge or into in double quotes.',
+  sqlRefused: {
+    'not-one':
+      'The "sql" of this call is not one statement that begins with SELECT or WITH, so the call was not sent. Send one such statement, and no other after it.',
+    writes:
+      'The "sql" of this call holds INSERT, UPDATE, DELETE, MERGE or INTO outside quotes, so the call was not sent: a statement that writes is not sent. If the word is the name of a column or a table, write the name in double quotes, as it is written in the table.',
+    unread:
+      'The "sql" of this call cannot be read in one way, so the call was not sent. Close every quote and comment, and put a space between a number and a word after it. ' +
+      "If a backslash stands before a closing quote, write that text as E'...' with each backslash doubled: E'\\\\' is one backslash.",
+  },
+  withheldArgument: (argument: string): string =>
+    `This server does not offer the argument ${argument}, which makes a call read a second portal, one the call does not name. So the call was not sent. Make it again without that argument.`,
+  serverDiffers: (host: string, differences: readonly string[]): string =>
+    `The CKAN server at ${host} does not fit what this package offers of it, so the call was not sent. Differences: ${differences.join('; ')}.`,
+  otherName: (name: string | undefined, expected: string): string =>
+    name === undefined ? `it reports no name, and "${expected}" is expected` : `its name is "${name}", not "${expected}"`,
+  noTool: (tool: string): string => `it has no tool ${tool}`,
+  noArgument: (tool: string, argument: string): string => `${tool} has no argument ${argument}`,
+  takesLess: (tool: string, argument: string): string => `${tool} takes less in ${argument} than this package offers`,
+  requires: (tool: string, argument: string): string => `${tool} requires ${argument}, which this package does not`,
+  unreadArgument: (tool: string, argument: string): string => `the schema of ${tool}'s argument ${argument} cannot be read`,
+  unreadTool: (tool: string): string => `the schema of ${tool} cannot be read`,
+} as const;
+
 /** How long an approval lasts (G1 D1): the life of the server's process, which the app starts and ends. */
 export const APPROVAL_SCOPE = 'until the app is closed (in Claude Code, until it exits)';
 
@@ -235,7 +314,7 @@ export const CALL_TOOL = {
   description: (limit: string): string =>
     'Call one tool of a source that load_source loaded. "name" is the tool\'s full name as load_source listed it (<alias>__<tool>); ' +
     '"arguments" are that tool\'s arguments, as its schema in the load_source result states them. ' +
-    'A call to a source that is not loaded, or outside the one portal a portal pack reads, is refused before anything is sent. ' +
+    'A call to a source that is not loaded, or outside the one portal a portal pack reads, is refused before anything is sent. So is a call to the CKAN server with SQL that is not one SELECT or WITH statement. ' +
     `A result over ${limit} characters is made to fit, and the result says so: JSON with rows is cut by rows, and any other text is cut by characters.`,
   name: "The tool's full name, <alias>__<tool>, as load_source listed it.",
   arguments: "The tool's arguments, as its schema in the load_source result states them.",
@@ -248,10 +327,17 @@ export const APPROVAL_FORM = {
   runsServer: (host: string): string => `If you accept, the AI's queries go to the Socrata MCP server at ${host}, which sends each one on to the portal it names.`,
   runsPack: (host: string, portal: string): string =>
     `If you accept, the AI's queries go to the Socrata MCP server at ${host}, which sends them on to the portal ${portal}.`,
-  serverStatement: (host: string, text: string, readOn: string, url: string): string =>
-    `The operator of the Socrata MCP server at ${host}. Its statement, read ${readOn}, says: ${text} (${url})`,
+  /** `isDefault`: the server is the one at the release's default address, whose operator's list is known. */
+  runsCkan: (host: string, isDefault: boolean): string =>
+    `If you accept, the AI's queries go to the CKAN MCP server at ${host}. CKAN is software that many governments use for their open data portals. ` +
+    'Each call names its portal, and the server sends the query on to that portal. ' +
+    (isDefault ? 'It reads only the portals its operator lists.' : `The server at ${host} decides which portals it reads.`),
+  serverStatement: (kind: ServerKind, host: string, text: string, readOn: string, url: string): string =>
+    `The operator of the ${MCP_SERVER_NAME[kind]} at ${host}. Its statement, read ${readOn}, says: ${text} (${url})`,
   choices: (seconds: number): string =>
     `Accept allows this source ${APPROVAL_SCOPE}. Decline allows nothing. If no answer arrives within ${seconds} seconds, nothing is allowed.`,
+  choicesCkan: (seconds: number): string =>
+    `Accept allows this source, for every portal it reads, ${APPROVAL_SCOPE}. Decline allows nothing. If no answer arrives within ${seconds} seconds, nothing is allowed.`,
   boxTitle: 'Also allow every other source on this server',
   boxDescription: (serverName: string, host: string): string =>
     `Tick this to allow every source on ${serverName} at ${host}, not only this one, ${APPROVAL_SCOPE}. Decline allows nothing, ticked or not.`,
@@ -287,6 +373,11 @@ export const LOAD = {
     `To allow it, the person adds one of these to this server's arguments in their MCP configuration and restarts the app: ` +
     `--allow ${alias} (this source only), or --allow server:${server.alias} (every source on ${server.name}). ` +
     'A setting added there applies each time the app starts this server. Tell the person this, and in your answer say what could not be checked without it.',
+  /** The same for the CKAN server, which has no other source on it to allow. */
+  needsAllowCkan: (alias: string): string =>
+    `${alias} was not loaded, and nothing was sent to it: this client cannot show the approval form, and this server's configuration does not allow this source. ` +
+    `To allow it, the person adds --allow ${alias} to this server's arguments in their MCP configuration and restarts the app. ` +
+    'A setting added there applies each time the app starts this server. Tell the person this, and in your answer say what could not be checked without it.',
   failed: (alias: string, sentence: string): string => `${alias} was not loaded. ${sentence}`,
   portalRule: (portal: string, dataset: string | undefined): string =>
     dataset === undefined
@@ -298,6 +389,10 @@ export const LOAD = {
   /** The heading when the Socrata server's guidance could not be read and the router's built-in text stands in. */
   guidanceHeadingBuiltIn: (alias: string): string =>
     `GUIDANCE for ${alias}: the router's built-in guidance, because the Socrata server's guidance could not be read (read it before calling):`,
+  guidanceHeadingCkan: (alias: string): string => `GUIDANCE for ${alias}, from the router this package carries (read it before calling):`,
+  /** What of the router's text does not hold here. */
+  guidanceIntroCkan:
+    'The guidance below is written for other uses too. A source it names, such as Data Commons, is callable here only if find_source returns it. Where it says that a record captures the calls, that does not apply here: this server makes no signed record.',
   packGuidanceIntro: (portal: string, dataset: string | undefined, fromServer = true): string =>
     `${fromServer ? "The Socrata server's guidance" : 'The guidance'} below is written for every Socrata portal. This source reads only ${portal}` +
     (dataset === undefined ? '' : `, and in it only the dataset ${dataset}`) +

@@ -1,0 +1,5 @@
+Found 4 inventory entries, best match first. Call describe_source with an alias for its facts.
+- socrata: Socrata MCP Server. Socrata open data portals: records that cities and states publish, such as 311 requests, building permits, inspections, crime, housing violations, payroll, licenses and transit ridership.
+- healthdata_gov: HealthData.gov (U.S. Department of Health and Human Services). Open data that the U.S. Department of Health and Human Services publishes on its Socrata portal, HealthData.gov (U.S. Department of Health and Human Services) (healthdata.gov): the portal's catalog of datasets, searched and queried with the portal fixed to healthdata.gov.
+- ckan: CKAN MCP Server. A server for CKAN open data portals, run from a pinned copy of the open-source ckan-mcp-server.
+- data_napacounty_gov: Napa County HHSA Open Data Portal. Open data that the Napa County Health and Human Services Agency publishes on its Socrata portal, Napa County HHSA Open Data Portal (data.napacounty.gov): the portal's catalog of datasets, searched and queried with the portal fixed to data.napacounty.gov.

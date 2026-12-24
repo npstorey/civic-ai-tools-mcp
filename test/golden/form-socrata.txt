@@ -6,4 +6,4 @@ Who receives a call's arguments, in the order the data flows:
 - The operator of the portal each query names. The inventory states no logging facts for it; it leaves them to that operator's own statement.
 Accept allows this source until the app is closed (in Claude Code, until it exits). Decline allows nothing. If no answer arrives within 60 seconds, nothing is allowed.
 
-Inventory civic 2026-12-20.1 (canonical hash 78457cdb578e8217352d587d8cf3391e547014c91335c0cdca95bf4296bb67c1); router 0.13.2; Socrata server https://socrata-mcp.civicaitools.org/mcp.
+Inventory civic 2026-12-20.1 (canonical hash 78457cdb578e8217352d587d8cf3391e547014c91335c0cdca95bf4296bb67c1); router 0.13.2; Socrata server https://socrata-mcp.civicaitools.org/mcp; CKAN server https://ckan-mcp.civicaitools.org/mcp.

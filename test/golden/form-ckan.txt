@@ -1,0 +1,9 @@
+The AI asks to use CKAN MCP Server (alias ckan). Nothing has been sent to it yet.
+What it is: A server for CKAN open data portals, run from a pinned copy of the open-source ckan-mcp-server.
+If you accept, the AI's queries go to the CKAN MCP server at ckan-mcp.civicaitools.org. CKAN is software that many governments use for their open data portals. Each call names its portal, and the server sends the query on to that portal. It reads only the portals its operator lists.
+Who receives a call's arguments, in the order the data flows:
+- The operator of the CKAN MCP server. The inventory states no logging facts for it; it leaves them to that operator's own statement.
+- The operator of the portal each query names. The inventory states no logging facts for it; it leaves them to that operator's own statement.
+Accept allows this source, for every portal it reads, until the app is closed (in Claude Code, until it exits). Decline allows nothing. If no answer arrives within 60 seconds, nothing is allowed.
+
+Inventory civic 2026-12-20.1 (canonical hash 78457cdb578e8217352d587d8cf3391e547014c91335c0cdca95bf4296bb67c1); router 0.13.2; Socrata server https://socrata-mcp.civicaitools.org/mcp; CKAN server https://ckan-mcp.civicaitools.org/mcp.

@@ -4,7 +4,8 @@
 //
 // What it does, as requirements:
 // - The form has no required field. Accept allows this source; one optional box, unticked by default, widens the
-//   approval to every source on the same server. Decline allows nothing.
+//   approval to every source on the same server. Decline allows nothing. The form for the CKAN server has no box: no
+//   other source is on that server.
 // - An approval lasts for the life of the process (`APPROVAL_SCOPE`): the words say until the app is closed.
 // - 2026-07-28 era: the form is an `input_required` result whose `requestState` carries the issue time, signed with a
 //   per-process random key. An answer is read only with a state that verifies, names the same source, has not been
@@ -24,9 +25,10 @@ import {
   type ServerContext,
 } from '@modelcontextprotocol/server';
 import type { CivicManifestEntry } from '@typedstandards/civic-typed-router';
-import type { Catalog } from './catalog.js';
+import { addressOf, serverKindOf, type Catalog } from './catalog.js';
 import { portalOf, receiverLine } from './describe.js';
 import { logApproval } from './log.js';
+import type { ServerKind } from './servers.js';
 import { SettingsError } from './settings.js';
 import { statementFor, type OperatorStatement } from './statement.js';
 import { APPROVAL_FORM, DESCRIBE_RESULT, SETTINGS } from './words.js';
@@ -88,26 +90,31 @@ export interface ApprovalOptions {
   readonly boundMs?: number;
   /** The clock the bound is measured on; `Date.now` by default. */
   readonly now?: () => number;
-  /** The hosted server's operator statement; `HOSTED_STATEMENT` by default (src/statement.ts). */
+  /** The hosted Socrata server's operator statement; `HOSTED_STATEMENT` by default (src/statement.ts). */
   readonly statement?: OperatorStatement | undefined;
+  /** The hosted CKAN server's; `HOSTED_CKAN_STATEMENT` by default. */
+  readonly ckanStatement?: OperatorStatement | undefined;
 }
+
+/** The statement carried for each server, if any. */
+export type Statements = Readonly<Record<ServerKind, OperatorStatement | undefined>>;
 
 /** The process's approvals: what `--allow` allows and what the person approved, for the life of the process. */
 export class Approvals {
   readonly boundMs: number;
   readonly now: () => number;
-  readonly statement: OperatorStatement | undefined;
+  readonly statements: Statements;
   private readonly allow: AllowList;
   private readonly sources = new Set<string>();
   private readonly servers = new Set<string>();
   private readonly key = randomBytes(32);
   private readonly answered = new Set<string>();
 
-  constructor(allow: AllowList, options: ApprovalOptions & { readonly statement: OperatorStatement | undefined }) {
+  constructor(allow: AllowList, options: Pick<ApprovalOptions, 'boundMs' | 'now'> & { readonly statements: Statements }) {
     this.allow = allow;
     this.boundMs = options.boundMs ?? APPROVAL_BOUND_MS;
     this.now = options.now ?? Date.now;
-    this.statement = options.statement;
+    this.statements = options.statements;
   }
 
   /** The bound in whole seconds, as the words state it. */
@@ -192,12 +199,17 @@ export function firstSentence(text: string): string {
   return trimmed;
 }
 
-/** The form's words, from the entry and, for the hosted server, its operator's statement. */
+/** Whether the form for a source on this server has the box that allows every other source on it. The CKAN server has no
+ *  other source. */
+const hasBox = (kind: ServerKind): boolean => kind !== 'ckan';
+
+/** The form's words, from the entry and, for a hosted server with a statement, its operator's statement. */
 export function approvalForm(catalog: Catalog, entry: CivicManifestEntry, approvals: Approvals): ElicitRequestFormParams {
-  const host = catalog.server.host;
+  const kind = serverKindOf(catalog, entry);
+  const { host } = addressOf(catalog, kind);
   const server = serverOf(catalog, entry);
   const portal = portalOf(entry);
-  const statement = statementFor(host, approvals.statement);
+  const statement = statementFor(host, approvals.statements[kind]);
   const hosting = entry.hostings.find((h) => h.kind === 'remote');
   const receivers =
     hosting === undefined || hosting.logging.length === 0
@@ -205,16 +217,16 @@ export function approvalForm(catalog: Catalog, entry: CivicManifestEntry, approv
       : DESCRIBE_RESULT.receivers(
           hosting.logging.map((p) =>
             statement !== undefined && p.statedBy !== 'manifest' && p.role === 'server-operator'
-              ? APPROVAL_FORM.serverStatement(host, statement.text, statement.readOn, statement.url)
-              : receiverLine(entry, p),
+              ? APPROVAL_FORM.serverStatement(kind, host, statement.text, statement.readOn, statement.url)
+              : receiverLine(entry, p, kind),
           ),
         );
   const lines = [
     APPROVAL_FORM.asks(entry.displayName, entry.alias),
     APPROVAL_FORM.whatItIs(firstSentence(entry.description)),
-    portal === undefined ? APPROVAL_FORM.runsServer(host) : APPROVAL_FORM.runsPack(host, portal),
+    kind === 'ckan' ? APPROVAL_FORM.runsCkan(host, catalog.provenance.ckanServerIsDefault) : portal === undefined ? APPROVAL_FORM.runsServer(host) : APPROVAL_FORM.runsPack(host, portal),
     receivers,
-    APPROVAL_FORM.choices(approvals.boundSeconds),
+    kind === 'ckan' ? APPROVAL_FORM.choicesCkan(approvals.boundSeconds) : APPROVAL_FORM.choices(approvals.boundSeconds),
   ];
   return {
     mode: 'form',
@@ -222,14 +234,16 @@ export function approvalForm(catalog: Catalog, entry: CivicManifestEntry, approv
     message: `${lines.join('\n')}\n\n${catalog.provenanceLine}`,
     requestedSchema: {
       type: 'object',
-      properties: {
-        [WHOLE_SERVER_FIELD]: {
-          type: 'boolean',
-          title: APPROVAL_FORM.boxTitle,
-          description: APPROVAL_FORM.boxDescription(server?.displayName ?? entry.displayName, host),
-          default: false,
-        },
-      },
+      properties: hasBox(kind)
+        ? {
+            [WHOLE_SERVER_FIELD]: {
+              type: 'boolean',
+              title: APPROVAL_FORM.boxTitle,
+              description: APPROVAL_FORM.boxDescription(server?.displayName ?? entry.displayName, host),
+              default: false,
+            },
+          }
+        : {},
     },
   };
 }
@@ -245,9 +259,9 @@ export interface ApprovalConnection {
   readonly legacyCapabilities: () => unknown;
 }
 
-/** An answer to the form, read from either era. */
-function answerOf(action: string | undefined, content: Record<string, unknown> | undefined): ApprovalOutcome | 'accept' | 'accept-server' {
-  if (action === 'accept') return content?.[WHOLE_SERVER_FIELD] === true ? 'accept-server' : 'accept';
+/** An answer to the form, read from either era. A box value counts only for a form that had the box. */
+function answerOf(kind: ServerKind, action: string | undefined, content: Record<string, unknown> | undefined): ApprovalOutcome | 'accept' | 'accept-server' {
+  if (action === 'accept') return hasBox(kind) && content?.[WHOLE_SERVER_FIELD] === true ? 'accept-server' : 'accept';
   if (action === 'decline') return { kind: 'declined' };
   if (action === 'cancel') return { kind: 'cancelled' };
   return { kind: 'no-answer' };
@@ -264,6 +278,7 @@ export async function approve(
   connection: ApprovalConnection,
   ctx: ServerContext,
 ): Promise<ApprovalOutcome> {
+  const kind = serverKindOf(catalog, entry);
   const serverAlias = serverOf(catalog, entry)?.alias;
   const already = approvals.approvedBy(entry.alias, serverAlias);
   if (already !== undefined) return { kind: 'approved', by: already };
@@ -293,7 +308,7 @@ export async function approve(
     if (responses !== undefined || state !== undefined) {
       const check = approvals.check(state, entry.alias);
       const view = inputResponse(responses, APPROVAL_KEY);
-      return settle(view.kind === 'elicit' ? answerOf(view.action, view.content) : { kind: 'no-answer' }, check);
+      return settle(view.kind === 'elicit' ? answerOf(kind, view.action, view.content) : { kind: 'no-answer' }, check);
     }
   }
 
@@ -315,6 +330,6 @@ export async function approve(
   } catch {
     return settle({ kind: 'no-answer' });
   }
-  if (approvals.now() - issued > approvals.boundMs) return settle(answerOf(answer.action, answer.content), 'late');
-  return settle(answerOf(answer.action, answer.content));
+  if (approvals.now() - issued > approvals.boundMs) return settle(answerOf(kind, answer.action, answer.content), 'late');
+  return settle(answerOf(kind, answer.action, answer.content));
 }

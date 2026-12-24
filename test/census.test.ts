@@ -18,9 +18,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { CLIENT } from '../dist/words.js';
+import { clientWords } from '../dist/words.js';
 import { at, ROOT } from './root.js';
 import { GUIDANCE_LOCAL, rowsResult, startStub, type Stub } from './stub.js';
+
+const CLIENT = clientWords('socrata');
 
 const BIN = at('dist', 'server.js');
 const PACK = 'data_cityofnewyork_us';

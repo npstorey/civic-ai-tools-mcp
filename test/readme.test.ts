@@ -8,8 +8,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { APPROVAL_BOUND_MS, resolveAllow } from '../dist/approval.js';
 import { createCatalog } from '../dist/catalog.js';
 import { FIND_TOP } from '../dist/find.js';
-import { DEFAULT_SERVER } from '../dist/settings.js';
-import { SETTINGS } from '../dist/words.js';
+import { DEFAULT_CKAN_SERVER, DEFAULT_SERVER } from '../dist/settings.js';
+import { CKAN, SETTINGS } from '../dist/words.js';
 import { at } from './root.js';
 
 const README = (): string => readFileSync(at('README.md'), 'utf8');
@@ -19,6 +19,13 @@ const pkg = JSON.parse(readFileSync(at('package.json'), 'utf8')) as { name: stri
 const SERVER_ALIAS = 'socrata';
 const INSTALL_BARE = `claude mcp add civic-ai-tools -- npx -y ${pkg.name}`;
 const INSTALL_ALLOW = `${INSTALL_BARE} --allow server:${SERVER_ALIAS}`;
+
+/** What the README and docs/privacy.md both say of the CKAN server. */
+const CKAN_SENTENCES = [
+  'reads only the portals its operator lists',
+  'at most five times, and only to a portal on the same list',
+  'The CKAN MCP server at another address decides which portals it reads',
+] as const;
 
 /** The derived counts, from the vendored file. */
 function derived(): { total: number; callable: number; packs: number; notReached: number } {
@@ -85,7 +92,7 @@ test('P5 C1: beside the install lines, the README says who receives a query and 
   assert.ok(text.includes(host), `the default Socrata server's host, ${host}`);
   assert.match(text, /portal/);
   assert.match(text, /nothing is sent/i);
-  for (const flag of ['--server', '--inventory', '--router', '--allow']) {
+  for (const flag of ['--server', '--ckan-server', '--inventory', '--router', '--allow']) {
     assert.ok(SETTINGS.usage.includes(flag), `${flag} is a setting`);
     assert.ok(text.includes(flag), `the README names ${flag}`);
   }
@@ -95,6 +102,13 @@ test('P5 C1: beside the install lines, the README says who receives a query and 
   assert.match(section, /who receives/i, 'the install section says who receives a query');
   assert.ok(section.includes(host), 'the install section names the default host');
   assert.match(section, /nothing is sent/i, 'the install section says nothing is sent before an approval');
+  assert.ok(section.includes(new URL(DEFAULT_CKAN_SERVER).host), 'the install section names the default CKAN host');
+  assert.ok(section.includes('--allow ckan'), 'it gives the line that allows the CKAN server');
+});
+
+test('CKAN docs: the README says what a CKAN call reaches, and that other places may have a portal', () => {
+  const text = README().replace(/\s+/g, ' ');
+  for (const sentence of [...CKAN_SENTENCES, CKAN.otherPlaces]) assert.ok(text.includes(sentence), sentence);
 });
 
 /** The "## " section of `text` that holds `needle`. */
