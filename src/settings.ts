@@ -3,12 +3,16 @@ import { SETTINGS } from './words.js';
 
 /** The release's default Socrata server address: the one constant a release changes to move it. */
 export const DEFAULT_SERVER = 'https://socrata-mcp.civicaitools.org/mcp';
+/** The same for the CKAN server. */
+export const DEFAULT_CKAN_SERVER = 'https://ckan-mcp.civicaitools.org/mcp';
 
 export interface Settings {
   /** An inventory file of the person's own; absent, the one this package carries. */
   readonly inventoryPath?: string;
   /** A Socrata server of the person's own, as a full address; absent, `DEFAULT_SERVER`. */
   readonly server?: string;
+  /** A CKAN server of the person's own, as a full address; absent, `DEFAULT_CKAN_SERVER`. */
+  readonly ckanServer?: string;
   /** Another build of the router (the path of its package), loaded in place of the pinned one. */
   readonly routerPath?: string;
   /** The --allow values, in order: a source's alias, or `server:<alias>` for every source on a server. Checked against

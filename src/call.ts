@@ -2,10 +2,11 @@
 // is not loaded, apply a pack's fixed values, hold the server to the pins at first contact, call, and cut a long
 // result by rows. Every refusal happens before anything is sent.
 import type { BasePin, CivicManifestEntry } from '@typedstandards/civic-typed-router';
-import type { Catalog } from './catalog.js';
-import { ClientError, type SocrataClient, type ToolResult } from './client.js';
+import { serverKindOf, type Catalog } from './catalog.js';
+import { ClientError, type ServerClient, type ToolResult } from './client.js';
 import { byteSize, logCall, type CallOutcomeName } from './log.js';
 import { applyPackFilter, packFilterOf } from './pack-filter.js';
+import type { ServerKind } from './servers.js';
 import type { SourceState } from './state.js';
 import { CALL } from './words.js';
 
@@ -15,7 +16,8 @@ export const RESULT_CUT_CHARS = 50_000;
 export interface CallContext {
   readonly catalog: Catalog;
   readonly state: SourceState;
-  readonly client: Pick<SocrataClient, 'firstContact' | 'callTool'>;
+  /** One client for each server. */
+  readonly clients: Readonly<Record<ServerKind, Pick<ServerClient, 'firstContact' | 'callTool'>>>;
 }
 
 /** call_tool's result, as the MCP tool returns it. */
@@ -45,7 +47,7 @@ export function pinListsFor(catalog: Catalog, entry: CivicManifestEntry): Readon
 export async function pinsRefusal(ctx: CallContext, entry: CivicManifestEntry): Promise<string | undefined> {
   const lists = pinListsFor(ctx.catalog, entry);
   if (lists.length === 0 || lists.some((l) => l.length === 0)) return CALL.noPins;
-  const { observed } = await ctx.client.firstContact();
+  const { observed } = await ctx.clients[serverKindOf(ctx.catalog, entry)].firstContact();
   const differences: string[] = [];
   for (const list of lists) {
     const check = ctx.catalog.router.checkBasePins(list, observed);
@@ -157,7 +159,7 @@ export async function callTool(ctx: CallContext, name: unknown, args: unknown): 
   try {
     const differs = await pinsRefusal(ctx, entry);
     if (differs !== undefined) return done('pins-differ', refusal(differs));
-    const result = await ctx.client.callTool(resolved.upstreamName, toSend);
+    const result = await ctx.clients[serverKindOf(catalog, entry)].callTool(resolved.upstreamName, toSend);
     const cut = cutResult(result);
     const out: CallResult = { content: cut.content, ...(result.isError === true ? { isError: true as const } : {}) };
     return done('sent', out, {

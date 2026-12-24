@@ -94,6 +94,10 @@ export const GUIDANCE: PromptResult = promptFixture(GUIDANCE_PROVENANCE.web.file
 /** The Socrata server's skill-guidance prompt result, local variant. */
 export const GUIDANCE_LOCAL: PromptResult = promptFixture(GUIDANCE_PROVENANCE.local.file);
 
+const notCalled = (): Promise<never> => Promise.reject(new Error('a client that is not to be called was called'));
+/** A client that fails the test that uses it. */
+export const NOT_CALLED = { firstContact: notCalled, callTool: notCalled, getPrompt: notCalled };
+
 export const rowsResult = (rows: readonly unknown[]): Record<string, unknown> => ({
   content: [{ type: 'text', text: JSON.stringify({ data: rows, returned_rows: rows.length }) }],
 });

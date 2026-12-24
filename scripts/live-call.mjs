@@ -9,7 +9,7 @@
 // data_cityofnewyork_us__get_data with the portal omitted (the pack fills it) for 3 rows of dataset 43nn-pn8j,
 // and the session's end (DELETE). It prints each request's method, status and time, and the total. A budget over
 // 8 is refused; `--budget <n>` sets a smaller one. It reads no credential.
-import { ClientError, SocrataClient } from '../dist/client.js';
+import { ClientError, ServerClient } from '../dist/client.js';
 import { callTool, pinsRefusal } from '../dist/call.js';
 import { createCatalog } from '../dist/catalog.js';
 import { checkServerAddress } from '../dist/settings.js';
@@ -53,7 +53,7 @@ const options = parse(process.argv.slice(2));
 const catalog = createCatalog(options.server === undefined ? {} : { server: options.server });
 const started = performance.now();
 let requests = 0;
-const client = new SocrataClient({
+const client = new ServerClient({
   endpoint: catalog.server,
   name: catalog.info.name,
   version: catalog.info.version,
@@ -65,7 +65,9 @@ const client = new SocrataClient({
 });
 const state = new SourceState();
 state.loaded.add(ALIAS);
-const ctx = { catalog, state, client };
+// This script calls the Socrata server only: a request to the other server would be an error of its own.
+const none = () => Promise.reject(new Error('This script sends nothing to the CKAN server.'));
+const ctx = { catalog, state, clients: { socrata: client, ckan: { firstContact: none, callTool: none } } };
 const entry = catalog.byAlias.get(ALIAS);
 
 process.stdout.write(`${catalog.provenanceLine}\n`);

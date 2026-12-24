@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { firstSentence } from '../dist/approval.js';
 import { createCatalog } from '../dist/catalog.js';
-import { SocrataClient } from '../dist/client.js';
+import { ServerClient } from '../dist/client.js';
 import { createRuntime } from '../dist/server.js';
 import { FIND_RESULT } from '../dist/words.js';
 import { assertGolden, callText, openSession, type Session } from './session.js';
@@ -12,7 +12,7 @@ import { startStub } from './stub.js';
 test('AC1: tools/list is exactly the four tools, byte-identical before and after a load and a call, and across connections', async () => {
   const stub = await startStub();
   const catalog = createCatalog({ server: stub.url });
-  const client = new SocrataClient({ endpoint: catalog.server, name: 'test', version: '0.0.0' });
+  const client = new ServerClient({ endpoint: catalog.server, name: 'test', version: '0.0.0' });
   const runtime = createRuntime(catalog, { client, allow: { sources: new Set(['data_cityofnewyork_us']), servers: new Set() } });
   try {
     const a = await openSession(catalog, runtime);

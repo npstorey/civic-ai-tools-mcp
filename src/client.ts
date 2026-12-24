@@ -1,10 +1,11 @@
-// The client to the Socrata server: the v2 SDK's client over Streamable HTTP, speaking the 2025-era handshake.
+// The client to one server: the v2 SDK's client over Streamable HTTP, speaking the 2025-era handshake. The process
+// has one for each server it can reach (src/servers.ts); no client knows of another.
 // The one module of this package that makes a request.
 //
 // What it does, as requirements:
 // - It names itself: the handshake's client information and every request's User-Agent carry this package's name
 //   and version.
-// - One connection per process, opened at the first call that needs it, never at startup.
+// - One connection per client, opened at the first call that needs it, never at startup.
 // - It opens only the streams it uses: each request's own response, and no standalone notification stream (the
 //   SDK's GET after the handshake is answered here, locally, as a server without that stream would answer it).
 // - At most `MAX_IN_FLIGHT` requests are in flight at once; more wait their turn. A request is in flight from its
@@ -44,7 +45,8 @@ import {
 } from '@modelcontextprotocol/client';
 import type { ObservedBase } from '@typedstandards/civic-typed-router';
 import { logRequestTotals, logUpstream, type HttpMethod, type RpcName } from './log.js';
-import { CLIENT } from './words.js';
+import type { ServerKind } from './servers.js';
+import { clientWords } from './words.js';
 
 /** Requests in flight at once from this process, at most. */
 export const MAX_IN_FLIGHT = 4;
@@ -65,8 +67,10 @@ export interface RequestRecord {
   readonly ms: number;
 }
 
-export interface SocrataClientOptions {
-  /** The server's full address (`Catalog.server`). */
+export interface ServerClientOptions {
+  /** Which server this is, for its sentences and log lines; the Socrata server by default. */
+  readonly kind?: ServerKind;
+  /** The server's full address (`Catalog.server`, `Catalog.ckanServer`). */
   readonly endpoint: URL;
   /** This package's name and version (`Catalog.info`). */
   readonly name: string;
@@ -255,8 +259,10 @@ interface Connection {
   readonly contact: FirstContact;
 }
 
-export class SocrataClient {
+export class ServerClient {
   readonly endpoint: URL;
+  readonly kind: ServerKind;
+  private readonly words: ReturnType<typeof clientWords>;
   private readonly userAgent: string;
   private readonly info: { readonly name: string; readonly version: string };
   private readonly slots: Slots;
@@ -271,8 +277,10 @@ export class SocrataClient {
   private closing: Promise<void> | undefined;
   private sent = 0;
 
-  constructor(options: SocrataClientOptions) {
+  constructor(options: ServerClientOptions) {
     this.endpoint = new URL(options.endpoint.href);
+    this.kind = options.kind ?? 'socrata';
+    this.words = clientWords(this.kind);
     this.info = { name: options.name, version: options.version };
     this.userAgent = `${options.name}/${options.version}`;
     this.slots = new Slots(options.maxInFlight ?? MAX_IN_FLIGHT);
@@ -321,7 +329,7 @@ export class SocrataClient {
       clearTimeout(timer);
       release();
       const record: RequestRecord = { n, method, rpc, status, ms: Math.round(performance.now() - started) };
-      logUpstream(record.method, record.rpc, { n: record.n, status: record.status, ms: record.ms });
+      logUpstream(this.kind, record.method, record.rpc, { n: record.n, status: record.status, ms: record.ms });
       this.onRequest?.(record);
     };
     let response: Response;
@@ -467,7 +475,7 @@ export class SocrataClient {
   }
 
   private connection(): Promise<Connection> {
-    if (this.closing !== undefined) return Promise.reject(new ClientError('closed', CLIENT.closed));
+    if (this.closing !== undefined) return Promise.reject(new ClientError('closed', this.words.closed));
     if (this.connecting === undefined) {
       const opening = this.scope.exit(() => this.open());
       this.connecting = opening;
@@ -484,22 +492,22 @@ export class SocrataClient {
     const reason: unknown = controller.signal.aborted ? controller.signal.reason : err;
     for (const r of [reason, err]) {
       if (r instanceof ClientError) return r;
-      if (r instanceof TimeLimitReached) return new ClientError('time-limit', CLIENT.timeLimit(Math.ceil(this.timeLimitMs / 1000)));
-      if (r instanceof ServerBusy) return new ClientError('busy', CLIENT.busy(r.retryAfterSeconds));
-      if (r instanceof BudgetReached) return new ClientError('budget', CLIENT.budget(this.maxRequests));
+      if (r instanceof TimeLimitReached) return new ClientError('time-limit', this.words.timeLimit(Math.ceil(this.timeLimitMs / 1000)));
+      if (r instanceof ServerBusy) return new ClientError('busy', this.words.busy(r.retryAfterSeconds));
+      if (r instanceof BudgetReached) return new ClientError('budget', this.words.budget(this.maxRequests));
       if (r instanceof Closing) {
-        return call.sent ? new ClientError('closed-in-flight', CLIENT.closedInFlight) : new ClientError('closed', CLIENT.closed);
+        return call.sent ? new ClientError('closed-in-flight', this.words.closedInFlight) : new ClientError('closed', this.words.closed);
       }
-      if (r instanceof MadeLocally) return new ClientError('local', call.sent ? CLIENT.answerRejected : CLIENT.stoppedUnsent);
-      if (r instanceof AnswerUnusable) return new ClientError('local', call.sent ? CLIENT.answerRejected : CLIENT.contactRejected);
-      if (r instanceof AnswerEmpty) return new ClientError('empty', call.sent ? CLIENT.answerEmpty : CLIENT.contactEmpty);
-      if (r instanceof AnswerCut) return new ClientError('cut', call.sent ? CLIENT.answerCut : CLIENT.contactCut);
-      if (r instanceof AnswerNotHttp) return new ClientError('not-http', call.sent ? CLIENT.answerNotHttp : CLIENT.contactNotHttp);
+      if (r instanceof MadeLocally) return new ClientError('local', call.sent ? this.words.answerRejected : this.words.stoppedUnsent);
+      if (r instanceof AnswerUnusable) return new ClientError('local', call.sent ? this.words.answerRejected : this.words.contactRejected);
+      if (r instanceof AnswerEmpty) return new ClientError('empty', call.sent ? this.words.answerEmpty : this.words.contactEmpty);
+      if (r instanceof AnswerCut) return new ClientError('cut', call.sent ? this.words.answerCut : this.words.contactCut);
+      if (r instanceof AnswerNotHttp) return new ClientError('not-http', call.sent ? this.words.answerNotHttp : this.words.contactNotHttp);
     }
     const status = httpStatusOf(err);
-    if (status !== undefined) return new ClientError('http', CLIENT.http(status));
-    if (err instanceof ProtocolError) return new ClientError('refused', CLIENT.refused(refusalMessage(err.message)));
-    return new ClientError('unreachable', CLIENT.unreachable);
+    if (status !== undefined) return new ClientError('http', this.words.http(status));
+    if (err instanceof ProtocolError) return new ClientError('refused', this.words.refused(refusalMessage(err.message)));
+    return new ClientError('unreachable', this.words.unreachable);
   }
 
   /** First contact: the handshake and the server's tool list, once per process. Opens the connection. */
@@ -621,16 +629,16 @@ function httpStatusOf(err: unknown): number | undefined {
 }
 
 /**
- * Ends the client's session when the process ends: when stdin closes (the host closed the connection), and on
- * SIGINT or SIGTERM. Once the session's end is done, the run's request count is logged (`logRequestTotals`). After
+ * Ends the clients' sessions when the process ends: when stdin closes (the host closed the connection), and on
+ * SIGINT or SIGTERM. Once each session's end is done, the run's request count is logged (`logRequestTotals`). After
  * that, a signal is raised again with its default action, so the process exits as the signal asks.
  */
-export function endSessionOnExit(client: Pick<SocrataClient, 'close'>, stdin: NodeJS.ReadableStream = process.stdin): void {
+export function endSessionOnExit(clients: ReadonlyArray<Pick<ServerClient, 'close'>>, stdin: NodeJS.ReadableStream = process.stdin): void {
   let ending = false;
   const end = (then: () => void): void => {
     if (ending) return;
     ending = true;
-    void client.close().finally(() => {
+    void Promise.allSettled(clients.map((client) => client.close())).then(() => {
       logRequestTotals();
       then();
     });

@@ -13,16 +13,17 @@ import type { CallToolResult, InputRequiredResult, ServerContext } from '@modelc
 import type { CivicGuidanceContext, CivicManifestEntry, SourceView } from '@typedstandards/civic-typed-router';
 import { approve, serverOf, type ApprovalConnection, type Approvals, type ApprovedBy } from './approval.js';
 import { pinsRefusal, type CallContext } from './call.js';
-import type { Catalog } from './catalog.js';
-import { ClientError, type SocrataClient } from './client.js';
+import { serverKindOf, type Catalog } from './catalog.js';
+import { ClientError, type ServerClient } from './client.js';
 import { portalOf } from './describe.js';
 import { byteSize, logLoad, type LoadOutcomeName } from './log.js';
 import { packFilterOf } from './pack-filter.js';
+import type { ServerKind } from './servers.js';
 import { LOAD } from './words.js';
 
 /** What load_source and call_tool stand on for the life of the process. */
 export interface LoadContext extends CallContext {
-  readonly client: Pick<SocrataClient, 'firstContact' | 'callTool' | 'getPrompt'>;
+  readonly clients: Readonly<Record<ServerKind, Pick<ServerClient, 'firstContact' | 'callTool' | 'getPrompt'>>>;
   readonly approvals: Approvals;
 }
 
@@ -61,7 +62,7 @@ export async function composeGuidance(ctx: LoadContext, entry: CivicManifestEntr
     publicationHost: null,
     // The router asks for the web variant; this package runs in a local client, so it asks for the local one.
     fetchPrompt: async (name, args) => {
-      const served = await ctx.client.getPrompt(name, name === GUIDANCE_PROMPT ? { ...args, modality: GUIDANCE_MODALITY } : args);
+      const served = await ctx.clients[serverKindOf(catalog, entry)].getPrompt(name, name === GUIDANCE_PROMPT ? { ...args, modality: GUIDANCE_MODALITY } : args);
       fetched = true;
       return served;
     },

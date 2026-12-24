@@ -5,9 +5,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import { ClientError, SocrataClient } from '../dist/client.js';
-import { CLIENT } from '../dist/words.js';
+import { ClientError, ServerClient } from '../dist/client.js';
+import { clientWords } from '../dist/words.js';
 import { FIXTURE, startStub, type RawReply, type Stub, type StubOptions } from './stub.js';
+
+const CLIENT = clientWords('socrata');
 
 const ANSWER_REJECTED =
   'The Socrata server answered the call, but the MCP client on this machine rejected the answer, so the call has no result; it was not sent again.';
@@ -34,11 +36,11 @@ const CONTACT_NOT_HTTP =
 
 async function withClient(
   options: StubOptions,
-  run: (client: SocrataClient, stub: Stub) => Promise<void>,
-  extra: Partial<ConstructorParameters<typeof SocrataClient>[0]> = {},
+  run: (client: ServerClient, stub: Stub) => Promise<void>,
+  extra: Partial<ConstructorParameters<typeof ServerClient>[0]> = {},
 ): Promise<void> {
   const stub = await startStub(options);
-  const client = new SocrataClient({ endpoint: new URL(stub.url), name: 'test', version: '0.0.0', ...extra });
+  const client = new ServerClient({ endpoint: new URL(stub.url), name: 'test', version: '0.0.0', ...extra });
   try {
     await run(client, stub);
   } finally {
@@ -156,12 +158,12 @@ test('#12: a call whose connection closes as it opens says whether it was sent, 
   for (let turns = 0; turns <= 40; turns += 2) {
     let closing: Promise<void> | undefined;
     let sent = false;
-    const closeLater = async (client: SocrataClient): Promise<void> => {
+    const closeLater = async (client: ServerClient): Promise<void> => {
       for (let i = 0; i < turns; i += 1) await null;
       closing = client.close();
     };
     const stub = await startStub();
-    const client: SocrataClient = new SocrataClient({
+    const client: ServerClient = new ServerClient({
       endpoint: new URL(stub.url),
       name: 'test',
       version: '0.0.0',
@@ -228,8 +230,8 @@ for (const [what, raw] of UNUSABLE) {
 
 test('#15: a server that cannot be reached keeps its sentence, at first contact and after it', async () => {
   const stub = await startStub();
-  const client = new SocrataClient({ endpoint: new URL(stub.url), name: 'test', version: '0.0.0' });
-  const late = new SocrataClient({ endpoint: new URL(stub.url), name: 'test', version: '0.0.0' });
+  const client = new ServerClient({ endpoint: new URL(stub.url), name: 'test', version: '0.0.0' });
+  const late = new ServerClient({ endpoint: new URL(stub.url), name: 'test', version: '0.0.0' });
   try {
     await client.firstContact();
     await stub.close();
@@ -413,7 +415,7 @@ test('#17: a server that cannot be reached keeps its sentence: a refused connect
       ['TLS closed', `https://127.0.0.1:${await port(closes)}/mcp`],
       ['TLS reset', `https://127.0.0.1:${await port(resets)}/mcp`],
     ] as const) {
-      const client = new SocrataClient({ endpoint: new URL(url), name: 'test', version: '0.0.0' });
+      const client = new ServerClient({ endpoint: new URL(url), name: 'test', version: '0.0.0' });
       const err = await failureOf(client.callTool('get_data', {}));
       assert.equal(err.sentence, UNREACHABLE, what);
       assert.equal(err.failure, 'unreachable', what);

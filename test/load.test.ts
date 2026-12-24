@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { EMPTY_ALLOW, firstSentence, type AllowList } from '../dist/approval.js';
 import { createCatalog, type Catalog } from '../dist/catalog.js';
-import { SocrataClient } from '../dist/client.js';
+import { ServerClient } from '../dist/client.js';
 import { createRuntime, type Runtime, type RuntimeOptions } from '../dist/server.js';
 import { APPROVAL_FORM, CALL, LOAD } from '../dist/words.js';
 import { at } from './root.js';
@@ -31,7 +31,7 @@ interface Setup {
 async function setup(options: Omit<RuntimeOptions, 'client'> = {}): Promise<Setup> {
   const stub = await startStub();
   const catalog = createCatalog({ server: stub.url });
-  const client = new SocrataClient({ endpoint: catalog.server, name: pkg.name, version: pkg.version });
+  const client = new ServerClient({ endpoint: catalog.server, name: pkg.name, version: pkg.version });
   const runtime = createRuntime(catalog, { ...options, client });
   const open: Connection[] = [];
   return {
@@ -453,7 +453,7 @@ test('D3: the pack\'s guidance names its own tools, never the base server\'s, an
 test('Statement: filled with a fixture for the configured host, the form quotes it with its address and date', async () => {
   const stub = await startStub();
   const catalog = createCatalog({ server: stub.url });
-  const client = new SocrataClient({ endpoint: catalog.server, name: pkg.name, version: pkg.version });
+  const client = new ServerClient({ endpoint: catalog.server, name: pkg.name, version: pkg.version });
   const fixture = { host: catalog.server.host, text: 'A fixture statement of what is kept.', url: 'https://operator.example/statement', readOn: '2026-01-02' };
   const runtime = createRuntime(catalog, { client, statement: fixture });
   const c = await connect(runtime, { era: 'modern', answer: decline });

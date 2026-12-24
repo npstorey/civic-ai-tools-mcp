@@ -1,10 +1,11 @@
 // What the tools stand on for the life of the process: the loaded inventory, the callable entries by alias,
-// the derived counts, the router build, the Socrata server's address, and the run's provenance line.
+// the derived counts, the router build, the two servers' addresses, and the run's provenance line.
 import { readFileSync } from 'node:fs';
 import type { CivicManifestEntry, McpRegistryEnv } from '@typedstandards/civic-typed-router';
 import { checkSidecar, INVENTORY_PATH, loadInventory, type LoadedInventory } from './inventory.js';
 import { pinnedRouter, type RouterBuild, type RouterModule } from './router.js';
-import { DEFAULT_SERVER, type Settings } from './settings.js';
+import type { ServerKind } from './servers.js';
+import { DEFAULT_CKAN_SERVER, DEFAULT_SERVER, type Settings } from './settings.js';
 import { provenanceLine, type InventoryCounts, type ProvenanceFacts } from './words.js';
 
 const ROUTER_PACKAGE = '@typedstandards/civic-typed-router';
@@ -45,6 +46,8 @@ export interface Catalog {
   readonly router: RouterModule;
   /** The Socrata server's address: `DEFAULT_SERVER`, or the one set with --server. */
   readonly server: URL;
+  /** The CKAN server's address: `DEFAULT_CKAN_SERVER`, or the one the settings name. */
+  readonly ckanServer: URL;
   /** The callable entries by alias. */
   readonly byAlias: ReadonlyMap<string, CivicManifestEntry>;
   /** Every manifest entry by source id, for a pack's base. */
@@ -58,6 +61,16 @@ export interface Catalog {
   /** `provenanceLine(provenance)`: the startup line, every describe_source and load_source result and the approval form
    *  carry it. */
   readonly provenanceLine: string;
+}
+
+/** The server a source runs on: its own when it is a server, its base when it is a pack. */
+export function serverKindOf(catalog: Catalog, entry: CivicManifestEntry): ServerKind {
+  return (entry.base ?? entry.sourceId) === catalog.router.CKAN_SERVER_SOURCE_ID ? 'ckan' : 'socrata';
+}
+
+/** A server's address. */
+export function addressOf(catalog: Catalog, kind: ServerKind): URL {
+  return kind === 'ckan' ? catalog.ckanServer : catalog.server;
 }
 
 /** Loads the inventory the settings name (the carried one by default) with the router build given (the pinned one
@@ -85,6 +98,7 @@ export function createCatalog(settings: Settings, build: RouterBuild = pinnedRou
     loaded,
     router: build.module,
     server,
+    ckanServer: new URL(settings.ckanServer ?? DEFAULT_CKAN_SERVER),
     byAlias: new Map(loaded.callable.map((e) => [e.alias, e])),
     bySourceId: new Map(loaded.manifest.map((e) => [e.sourceId, e])),
     callableIds: loaded.callable.map((e) => e.sourceId),

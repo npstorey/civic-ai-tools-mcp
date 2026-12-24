@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { canonicalJson, sha256Hex } from '@typedstandards/civic-typed-router';
 import { createCatalog, type Catalog } from '../dist/catalog.js';
-import { SocrataClient } from '../dist/client.js';
+import { ServerClient } from '../dist/client.js';
 import { describeSource } from '../dist/describe.js';
 import { loadRouterBuild } from '../dist/router.js';
 import { createRuntime, type RuntimeOptions } from '../dist/server.js';
@@ -105,7 +105,7 @@ async function withRuntime(
   options: { stub?: StubOptions; runtime?: Omit<RuntimeOptions, 'client'>; nowhere?: boolean } = {},
 ): Promise<void> {
   const stub = await startStub(options.stub);
-  const client = new SocrataClient({ endpoint: new URL(options.nowhere === true ? OWN_SERVER : stub.url), name: pkg.name, version: pkg.version });
+  const client = new ServerClient({ endpoint: new URL(options.nowhere === true ? OWN_SERVER : stub.url), name: pkg.name, version: pkg.version });
   const runtime = createRuntime(catalog, { ...options.runtime, client });
   const opened: Connection[] = [];
   try {

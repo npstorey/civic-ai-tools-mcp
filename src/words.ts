@@ -1,5 +1,9 @@
 // Every model-facing and person-facing string of the package. Counts arrive as arguments, derived from the
 // inventory file; no string here holds a number (test/words.test.ts).
+import type { ServerKind } from './servers.js';
+
+/** Each server's name in a sentence, after "the". */
+export const SERVER_NAME: Readonly<Record<ServerKind, string>> = { socrata: 'Socrata server', ckan: 'CKAN server' };
 
 /** Counts derived from the loaded inventory. */
 export interface InventoryCounts {
@@ -142,55 +146,58 @@ export const SETTINGS = {
   allowed: (lines: readonly string[]): string => `Allowed by --allow: ${lines.length === 0 ? 'none' : lines.join(', ')}.`,
 } as const;
 
-/** The client's sentences for a call that has no result. Each says what was and was not sent. */
-export const CLIENT = {
+/** The client's sentences for a call that has no result, naming the server the client is to. Each says what was and was
+ *  not sent. */
+export const clientWords = (kind: ServerKind) => clientSentences(SERVER_NAME[kind]);
+
+const clientSentences = (server: string) => ({
   timeLimit: (seconds: number): string =>
-    `The Socrata server sent no answer within ${seconds} seconds, so this client stopped the call; it was not sent again. Try a smaller request, or try later.`,
+    `The ${server} sent no answer within ${seconds} seconds, so this client stopped the call; it was not sent again. Try a smaller request, or try later.`,
   busy: (retryAfterSeconds: number | undefined): string =>
-    'The Socrata server asked for fewer requests (it answered "too many requests"), so the call has no result, and this client did not send it again.' +
+    `The ${server} asked for fewer requests (it answered "too many requests"), so the call has no result, and this client did not send it again.` +
     (retryAfterSeconds === undefined
       ? ' The server gave no time to wait before the next request.'
       : ` The server asked that the next request wait ${retryAfterSeconds} ${retryAfterSeconds === 1 ? 'second' : 'seconds'}.`),
-  budget: (max: number): string => `This run's limit of ${max} requests to the Socrata server is reached, so the call was not sent.`,
+  budget: (max: number): string => `This run's limit of ${max} requests to the ${server} is reached, so the call was not sent.`,
   /** A call not sent: made after closing began, or still waiting to be sent when it did. */
-  closed: 'This server is ending its connection to the Socrata server, so the call was not sent.',
+  closed: `This server is ending its connection to the ${server}, so the call was not sent.`,
   /** A call that was sent, and not answered when the connection closed. */
   closedInFlight:
-    'This server ended its connection to the Socrata server while the call was in flight: the call was sent, no answer came back, and it was not sent again.',
-  http: (status: number): string => `The Socrata server answered with HTTP status ${status}, so the call has no result; it was not sent again.`,
+    `This server ended its connection to the ${server} while the call was in flight: the call was sent, no answer came back, and it was not sent again.`,
+  http: (status: number): string => `The ${server} answered with HTTP status ${status}, so the call has no result; it was not sent again.`,
   /** An answer to the call that the MCP SDK did not accept on this machine, such as one that fails the tool's output schema
    *  or is not a JSON-RPC message. */
   answerRejected:
-    'The Socrata server answered the call, but the MCP client on this machine rejected the answer, so the call has no result; it was not sent again.',
+    `The ${server} answered the call, but the MCP client on this machine rejected the answer, so the call has no result; it was not sent again.`,
   /** The same of an answer to the handshake or the tool list, which come before the call. */
   contactRejected:
-    'The Socrata server answered, but the MCP client on this machine rejected the answer while opening the connection, so the call was not sent.',
+    `The ${server} answered, but the MCP client on this machine rejected the answer while opening the connection, so the call was not sent.`,
   /** An answer to the call that ended with no message for it, such as HTTP 202 or an event stream that ends without one. */
   answerEmpty:
-    'The Socrata server answered, but its answer held no message this client could use for the call: the call was sent, whether it ran is not known, and it was not sent again.',
+    `The ${server} answered, but its answer held no message this client could use for the call: the call was sent, whether it ran is not known, and it was not sent again.`,
   /** The same of an answer to the handshake or the tool list. */
   contactEmpty:
-    'The Socrata server answered while this client was opening the connection, but its answer held no message this client could use, so the call was not sent.',
+    `The ${server} answered while this client was opening the connection, but its answer held no message this client could use, so the call was not sent.`,
   /** A connection that ended after the call was sent and before its answer was complete. */
   answerCut:
-    "The connection to the Socrata server ended before the server's answer was complete: the call was sent, whether it ran is not known, and it was not sent again.",
+    `The connection to the ${server} ended before the server's answer was complete: the call was sent, whether it ran is not known, and it was not sent again.`,
   /** The same during the handshake or the tool list. */
   contactCut:
-    "The connection to the Socrata server ended while this client was opening it, before the server's answer was complete, so the call was not sent.",
+    `The connection to the ${server} ended while this client was opening it, before the server's answer was complete, so the call was not sent.`,
   /** Bytes that are not valid HTTP, in answer to the call. What sent them may be another program than the server. */
   answerNotHttp:
-    "The Socrata server's address answered, but not with a valid HTTP response, so the call has no result: the call was sent, whether it ran is not known, and it was not sent again.",
+    `The ${server}'s address answered, but not with a valid HTTP response, so the call has no result: the call was sent, whether it ran is not known, and it was not sent again.`,
   /** The same in answer to the handshake or the tool list. */
   contactNotHttp:
-    "The Socrata server's address answered while this client was opening the connection, but not with a valid HTTP response, so the call was not sent.",
+    `The ${server}'s address answered while this client was opening the connection, but not with a valid HTTP response, so the call was not sent.`,
   /** An error the MCP SDK made on this machine before the call was sent, such as an output schema it cannot use. */
   stoppedUnsent: 'The MCP client on this machine stopped the call with an error of its own, so the call was not sent.',
-  unreachable: 'The Socrata server could not be reached, so the call has no result; it was not sent again.',
+  unreachable: `The ${server} could not be reached, so the call has no result; it was not sent again.`,
   refused: (message: string): string =>
     message === ''
-      ? 'The Socrata server refused the call and gave no reason, so the call has no result; it was not sent again.'
-      : `The Socrata server refused the call: ${message}${/[.!?…]$/.test(message) ? '' : '.'} The call has no result; it was not sent again.`,
-} as const;
+      ? `The ${server} refused the call and gave no reason, so the call has no result; it was not sent again.`
+      : `The ${server} refused the call: ${message}${/[.!?…]$/.test(message) ? '' : '.'} The call has no result; it was not sent again.`,
+});
 
 /** call_tool's sentences. Each refusal says that nothing was sent. */
 export const CALL = {
