@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import type { PassThrough } from 'node:stream';
 import { Client, type ElicitResult } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { approvalForm } from '../dist/approval.js';
 import { createCatalog, type Catalog } from '../dist/catalog.js';
 import { describeSource } from '../dist/describe.js';
 import { createRuntime, type Runtime, type RuntimeOptions } from '../dist/server.js';
@@ -32,6 +33,14 @@ const SCOPE = 'until the app is closed (in Claude Code, until it exits)';
 const HOSTS =
   "Each call names one portal, by its address, in server_url. The CKAN server reads only the portals its operator lists, and refuses a call that names any other. For dati.gov.it, opendata.swiss and govdata.de, it reads the portal at the address of that portal's API. A portal may redirect a call, at most five times, and only to a portal on the same list.";
 const OTHER_PLACES = 'Other places may have a CKAN portal that can be reached by its address, if the operator lists it. This server has no list of CKAN portals, and no search for them.';
+
+/** What is said in their place of a server at another address, whose portals are its own. */
+const hostsAt = (host: string): string =>
+  `Each call names one portal, by its address, in server_url. The CKAN server at ${host} decides which portals it reads. What the inventory or the guidance says of a list of portals is said of the server at ckan-mcp.civicaitools.org, the release's default address.`;
+const OTHER_PLACES_ELSEWHERE =
+  'Other places may have a CKAN portal that can be reached by its address, if the CKAN server reads it. This server has no list of CKAN portals, and no search for them.';
+/** What holds of the server at the default address only. */
+const DEFAULT_ONLY = /opendata\.swiss|five times|reads only the portals its operator lists, and refuses/;
 
 interface Setup {
   readonly socrata: Stub;
@@ -93,6 +102,25 @@ test('CKAN describe: the hosts a call can reach, the server it runs on, no withh
   assertGolden('describe-ckan.txt', `${text}\n`);
 });
 
+test('CKAN describe and form: with another address, the server there decides which portals it reads', () => {
+  const catalog = createCatalog({ ckanServer: 'https://ckan.example.org/mcp' });
+  const { text } = describeSource(catalog, CKAN);
+  assert.ok(text.includes(`${hostsAt('ckan.example.org')} ${OTHER_PLACES_ELSEWHERE}`), text);
+  assert.doesNotMatch(text, DEFAULT_ONLY);
+  const entry = catalog.byAlias.get(CKAN);
+  assert.ok(entry);
+  const { message } = approvalForm(catalog, entry, createRuntime(catalog).approvals);
+  assert.ok(message.includes('the server sends the query on to that portal. The server at ckan.example.org decides which portals it reads.'), message);
+  assert.doesNotMatch(message, /its operator lists/);
+});
+
+test('CKAN form: with the default address, it says that the server reads only the portals its operator lists', () => {
+  const catalog = createCatalog({});
+  const entry = catalog.byAlias.get(CKAN);
+  assert.ok(entry);
+  assert.match(approvalForm(catalog, entry, createRuntime(catalog).approvals).message, /It reads only the portals its operator lists\./);
+});
+
 for (const era of ERAS) {
   test(`CKAN load (${era}): nothing is sent before the person accepts, then seven tools, the hosts and the sentence on other places`, async () => {
     const s = await setup();
@@ -118,9 +146,10 @@ for (const era of ERAS) {
         assert.equal(Object.hasOwn((JSON.parse(line) as { function: { parameters: { properties: object } } }).function.parameters.properties, WITHHELD), false);
       }
       assert.ok(!r.text.includes(WITHHELD), 'the withheld argument is named nowhere: not in a schema, a description or the guidance');
-      assert.ok(r.text.includes(HOSTS), r.text);
-      assert.ok(r.text.includes(OTHER_PLACES), r.text);
-      assert.ok(r.text.includes('ckan_datastore_search_sql takes one SELECT or WITH statement that writes nothing. A call with any other SQL is not sent.'), r.text);
+      assert.ok(r.text.includes(hostsAt(new URL(s.ckan.url).host)), r.text);
+      assert.ok(r.text.includes(OTHER_PLACES_ELSEWHERE), r.text);
+      assert.doesNotMatch(r.text, DEFAULT_ONLY);
+      assert.ok(r.text.includes('ckan_datastore_search_sql takes one SELECT or WITH statement that writes nothing. A call with any other SQL is not sent. Write a column or table named insert, update, delete, merge or into in double quotes.'), r.text);
       assert.deepEqual(s.ckan.requests.map((q) => q.rpc), ['initialize', 'notifications/initialized', 'tools/list'], 'no prompt is asked for');
       assert.equal(s.socrata.requests.length, 0, 'nothing sent to the Socrata server');
     } finally {

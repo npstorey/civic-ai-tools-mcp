@@ -63,14 +63,12 @@ const SENT: readonly string[] = [
   'SELECT $$ ; DROP TABLE t $$, $x$ ; $$ ; $x$',
   "SELECT '(DELETE FROM t)', $$(INSERT INTO t)$$",
   'SELECT "into", t.into, 1 AS into FROM t',
-  'SELECT delete, update, "insert" FROM t',
-  'SELECT max(update), (update) FROM t WHERE (update IS NOT NULL)',
-  'SELECT insert, merge, set FROM t',
-  'SELECT * FROM t FOR UPDATE',
+  'SELECT "update", max("delete"), last_update, updated_at FROM t WHERE (updated_at IS NOT NULL)',
   'SELECT 1.5e3, .5, 10, a$b, a1 FROM t1',
   "SELECT date_trunc('month', \"open_dt\"::timestamp) m, count(*) FROM \"a-b\" GROUP BY 1 ORDER BY 2 DESC LIMIT 5",
   'SELECT(1)',
-  "SELECT 'a' -- c\n'b;', a delete FROM t",
+  "SELECT 'a' -- c\n'b;'",
+  "SELECT * FROM t WHERE a LIKE '50\\%' ESCAPE E'\\\\'",
   `SELECT 'a'${' --'.repeat(5000)}`,
 ];
 for (const statement of SENT) {
@@ -81,7 +79,15 @@ for (const statement of SENT) {
   });
 }
 
-const REFUSED: readonly unknown[] = [
+const NOT_ONE =
+  'The "sql" of this call is not one statement that begins with SELECT or WITH, so the call was not sent. Send one such statement, and no other after it.';
+const WRITES =
+  'The "sql" of this call holds INSERT, UPDATE, DELETE, MERGE or INTO outside quotes, so the call was not sent: a statement that writes is not sent. If the word is the name of a column or a table, write the name in double quotes, as it is written in the table.';
+const UNREAD =
+  'The "sql" of this call cannot be read in one way, so the call was not sent. Close every quote and comment, and put a space between a number and a word after it. If a backslash stands before a closing quote, write that text as E\'...\' with each backslash doubled: E\'\\\\\' is one backslash.';
+
+const REFUSED: ReadonlyArray<readonly [sentence: string, statements: readonly unknown[]]> = [
+  [NOT_ONE, [
   '',
   '   ',
   '-- SELECT 1',
@@ -100,9 +106,17 @@ const REFUSED: readonly unknown[] = [
   "SELECT 'a'; DELETE FROM t; --'",
   // A backslash before a quote: read one way the literal ends, read the other it does not.
   "SELECT '\\'; DELETE FROM t; --'",
-  "SELECT E'\\'; DELETE FROM t; --",
-  "SELECT E'a'\n'\\'', '\\'; DELETE FROM t; --'",
   "SELECT 'a'\n''; DELETE FROM t; --'",
+  // A comment ends at the line's end.
+  'SELECT 1 --\n; DELETE FROM t',
+  'SELECT 1 --\r; DELETE FROM t',
+  'SELECT a$$; DELETE FROM t; $$',
+  undefined,
+  null,
+  7,
+  ['SELECT 1'],
+  ]],
+  [UNREAD, [
   // Quotes and comments that do not end.
   "SELECT 'a",
   'SELECT "a',
@@ -110,14 +124,18 @@ const REFUSED: readonly unknown[] = [
   'SELECT $x$ a $$',
   'SELECT /* a',
   'SELECT /* a /* b */ ; DELETE FROM t',
-  // A comment ends at the line's end.
-  'SELECT 1 --\n; DELETE FROM t',
-  'SELECT 1 --\r; DELETE FROM t',
-  // A dollar sign that starts no quote, and a dollar quote or a word right after a number.
-  'SELECT a$$; DELETE FROM t; $$',
+  "SELECT E'\\'; DELETE FROM t; --",
+  "SELECT * FROM t WHERE a LIKE '50\\%' ESCAPE '\\'",
+  // Read one way it is one statement, read the other it is not.
+  "SELECT '\\', '; SELECT 1 --'",
+  "SELECT '\\', ' into t --'",
+  // A dollar quote or a word right after a number.
   'SELECT 1$$ ; $$',
   'SELECT 1INTO t2 FROM t',
-  // Statements that write.
+  'select 1.into t',
+  'SELECT 2.INTO TEMP t FROM "x"',
+  ]],
+  [WRITES, [
   'WITH a AS (DELETE FROM t RETURNING *) SELECT * FROM a',
   'WITH a AS (delete/**/from t RETURNING *) SELECT * FROM a',
   'WITH a AS MATERIALIZED ( -- c\n DELETE\vFROM t RETURNING *) SELECT * FROM a',
@@ -132,19 +150,22 @@ const REFUSED: readonly unknown[] = [
   'WITH RECURSIVE a AS (SELECT 1 x) CYCLE x SET c USING "p" UPDATE t SET x = 1',
   'SELECT * INTO t2 FROM t',
   'SELECT 1 a into t2',
-  undefined,
-  null,
-  7,
-  ['SELECT 1'],
+  'SELECT t.as INTO t2 FROM t',
+  'SELECT 1 AS as INTO t2',
+  'WITH RECURSIVE a AS (SELECT 1 x) SEARCH DEPTH FIRST BY x SET U&"o" DELETE FROM t',
+  'WITH RECURSIVE a AS (SELECT 1 x) SEARCH DEPTH FIRST BY x SET U&"o" UPDATE t SET x = 1',
+  'WITH RECURSIVE a AS (SELECT 1 x) CYCLE x SET c USING U&"p" DELETE FROM t',
+  // A name that is such a word, and a lock on rows: refused, and the sentence says to quote a name.
+  'SELECT delete, "insert" FROM t',
+  'SELECT max(update) FROM t',
+  'SELECT * FROM t FOR UPDATE',
+  ]],
 ];
-for (const statement of REFUSED) {
+for (const [sentence, statement] of REFUSED.flatMap(([s, all]) => all.map((one) => [s, one] as const))) {
   test(`CKAN limits: the statement is refused unsent: ${JSON.stringify(statement)}`, async () => {
     const r = await sql(statement);
     assert.equal(r.isError, true);
-    assert.equal(
-      r.text,
-      'The "sql" of this call is not one SELECT or WITH statement that writes nothing, or it cannot be read as one, so the call was not sent. Send one statement that begins with SELECT or WITH, with every quote and comment closed.',
-    );
+    assert.equal(r.text, sentence);
     assert.deepEqual([r.sent, r.contacts], [[], 0]);
   });
 }

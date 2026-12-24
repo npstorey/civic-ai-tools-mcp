@@ -89,6 +89,8 @@ const REFUSED: ReadonlyArray<readonly [string, Tool[], string]> = [
   ['an argument given by a combination', changed((t) => void (args(t('ckan_package_show')).id = { type: 'string', not: { const: 'x' } })), "the schema of ckan_package_show's argument id cannot be read"],
   ['an argument that takes nothing', changed((t) => void ((args(t('ckan_package_show')) as Record<string, unknown>).id = false)), 'ckan_package_show takes less in id than this package offers'],
   ['a tool whose arguments cannot be read', changed((t) => void (t('ckan_package_show').inputSchema.allOf = [{}])), 'the schema of ckan_package_show cannot be read'],
+  ['a tool whose arguments are limited to fixed values', changed((t) => void (t('ckan_package_show').inputSchema.enum = [{}])), 'the schema of ckan_package_show cannot be read'],
+  ['a tool whose arguments are one fixed value', changed((t) => void (t('ckan_package_show').inputSchema.const = {})), 'the schema of ckan_package_show cannot be read'],
 ];
 
 for (const [what, tools, words] of REFUSED) {

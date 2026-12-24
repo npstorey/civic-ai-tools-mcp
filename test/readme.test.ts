@@ -24,6 +24,7 @@ const INSTALL_ALLOW = `${INSTALL_BARE} --allow server:${SERVER_ALIAS}`;
 const CKAN_SENTENCES = [
   'reads only the portals its operator lists',
   'at most five times, and only to a portal on the same list',
+  'The CKAN MCP server at another address decides which portals it reads',
 ] as const;
 
 /** The derived counts, from the vendored file. */

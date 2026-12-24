@@ -8,6 +8,8 @@ import { at } from './root.js';
 
 export interface Recorded {
   readonly method: string;
+  /** The path and query asked for. */
+  readonly path: string | undefined;
   readonly rpc: string;
   readonly userAgent: string | undefined;
   readonly sessionId: string | undefined;
@@ -147,6 +149,7 @@ export async function startStub(options: StubOptions = {}): Promise<Stub> {
       };
       requests.push({
         method: req.method ?? '',
+        path: req.url,
         rpc,
         userAgent: header('user-agent'),
         sessionId: header('mcp-session-id'),

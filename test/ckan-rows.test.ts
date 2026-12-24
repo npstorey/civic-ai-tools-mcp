@@ -74,6 +74,20 @@ for (const [tool, key, unit, beside, next] of SHAPES) {
   });
 }
 
+test('CKAN rows: when both cut an answer, both sentences fit within the limit with the rows', async () => {
+  for (const [tool, key] of [['ckan_datastore_search', 'records'], ['ckan_package_search', 'results']] as const) {
+    const out = await blocks(tool, JSON.stringify({ [key]: many(900), _truncated: true, _original_count: 5000 }));
+    assert.equal(out.length, 3);
+    const kept = ((JSON.parse(out[0] ?? '') as Answer)[key] as unknown[]).length;
+    assert.ok(out[1]?.startsWith(`This result was cut to its first ${kept} of 900 `) && out[1].includes('to stay within 50,000 characters'), out[1]);
+    assert.ok(out[2]?.startsWith('The CKAN server cut this answer to its first 900 of 5000 '), out[2]);
+    const chars = out.reduce((n, b) => n + b.length, 0);
+    assert.ok(chars <= RESULT_CUT_CHARS && chars > RESULT_CUT_CHARS - 400, `${chars} characters`);
+  }
+  const long = await blocks('ckan_package_show', JSON.stringify({ notes: 'x'.repeat(60_000), resources: many(2), _truncated: true, _original_count: 9 }));
+  assert.ok(long.reduce((n, b) => n + b.length, 0) <= RESULT_CUT_CHARS);
+});
+
 test('CKAN rows: a JSON answer whose rows are not what makes it long is cut by characters, and says so', async () => {
   const [, sentence = ''] = await blocks('ckan_package_show', JSON.stringify({ id: 'a', notes: 'x'.repeat(60_000), resources: many(2) }));
   assert.match(sentence, /^This result was cut at 50,000 characters, so it ends mid-way and is not complete\./);
