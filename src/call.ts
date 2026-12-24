@@ -49,7 +49,7 @@ export function pinListsFor(catalog: Catalog, entry: CivicManifestEntry): Readon
  *  package offers of it (src/ckan-check.ts). */
 export async function pinsRefusal(ctx: CallContext, entry: CivicManifestEntry): Promise<string | undefined> {
   const kind = serverKindOf(ctx.catalog, entry);
-  if (kind === 'ckan') return ckanServerRefusal(addressOf(ctx.catalog, kind).host, (await ctx.clients.ckan.firstContact()).observed);
+  if (kind === 'ckan') return ckanServerRefusal(addressOf(ctx.catalog, kind).host, entry, (await ctx.clients.ckan.firstContact()).observed);
   const lists = pinListsFor(ctx.catalog, entry);
   if (lists.length === 0 || lists.some((l) => l.length === 0)) return CALL.noPins;
   const { observed } = await ctx.clients[kind].firstContact();

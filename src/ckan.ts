@@ -1,12 +1,9 @@
 // What this package offers of the CKAN server: the inventory's CKAN entry, less one argument.
 import type { CivicManifestEntry } from '@typedstandards/civic-typed-router';
+import { isRecord } from './schema.js';
 
 /** The argument this package leaves out: with it, `ckan_list_resources` asks another portal than the one the call names. */
 export const WITHHELD_ARGUMENT = 'check_source_portal';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 type Tool = CivicManifestEntry['tools'][number];
 

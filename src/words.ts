@@ -248,6 +248,12 @@ export const CKAN = {
     `The CKAN server at ${host} does not fit what this package offers of it, so the call was not sent. Differences: ${differences.join('; ')}.`,
   otherName: (name: string | undefined, expected: string): string =>
     name === undefined ? `it reports no name, and "${expected}" is expected` : `its name is "${name}", not "${expected}"`,
+  noTool: (tool: string): string => `it has no tool ${tool}`,
+  noArgument: (tool: string, argument: string): string => `${tool} has no argument ${argument}`,
+  takesLess: (tool: string, argument: string): string => `${tool} takes less in ${argument} than this package offers`,
+  requires: (tool: string, argument: string): string => `${tool} requires ${argument}, which this package does not`,
+  unreadArgument: (tool: string, argument: string): string => `the schema of ${tool}'s argument ${argument} cannot be read`,
+  unreadTool: (tool: string): string => `the schema of ${tool} cannot be read`,
 } as const;
 
 /** How long an approval lasts (G1 D1): the life of the server's process, which the app starts and ends. */
