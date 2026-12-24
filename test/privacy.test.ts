@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { DEFAULT_SERVER } from '../dist/settings.js';
+import { DEFAULT_CKAN_SERVER, DEFAULT_SERVER } from '../dist/settings.js';
 import { at } from './root.js';
 
 const DOC = 'docs/privacy.md';
@@ -46,6 +46,12 @@ test('P5 C2: docs/privacy.md covers each tool, the approval, the client\'s name,
     assert.ok(text.includes(word), `it names ${word}`);
   }
   assert.ok(text.includes(new URL(DEFAULT_SERVER).host), 'it names the default Socrata server');
+  assert.ok(text.includes(new URL(DEFAULT_CKAN_SERVER).host), 'it names the default CKAN server');
+  assert.ok(text.includes('--ckan-server'), 'it names --ckan-server');
+  assert.match(text, /reads only the portals its operator lists/, 'it says which portals the CKAN server reads');
+  assert.match(text, /at most five times, and only to a portal on the same list/, 'it says where a portal may redirect a call');
+  assert.match(text, /not one SELECT or WITH statement/, 'it says which SQL is not sent');
+  assert.doesNotMatch(text, /requests to one address/, 'it does not say that there is one address');
   assert.match(text, /send(s)? nothing/i, 'it says what sends nothing');
   assert.match(text, /approv/i, 'it names the approval');
   assert.match(text, /no credential/i, 'it says no credential is read');
