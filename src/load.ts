@@ -1,5 +1,5 @@
-// load_source's work: the approval step (src/approval.ts), then, once approved, the pins check at first contact and
-// the source's guidance from the Socrata server, and the result: plain prose (what was loaded, how it was approved,
+// load_source's work: the approval step (src/approval.ts), then, once approved, the check of its server at first
+// contact and, for a Socrata source, the guidance from the Socrata server, and the result: plain prose (what was loaded, how it was approved,
 // a pack's portal rule, the citation, the run's provenance line, the guidance), then the tools' full names, then
 // their schemas. A source already loaded is named and nothing is sent. Every result ends with, or carries, the run's
 // provenance line.

@@ -9,40 +9,55 @@ files, not the sources or the tests.
 
 ## Who receives a request
 
-The process sends requests to one address: the Socrata MCP server it is set to reach. By default that is
-`https://socrata-mcp.civicaitools.org/mcp`; the `--server` setting names another. That server sends each query on to
-the Socrata portal the query names, or, for a portal pack, to the pack's one portal. The process contacts no other
-address.
+The process sends requests to two addresses, each only for its own sources, and contacts no other:
 
-- The default address and the `--server` setting are in `src/settings.ts`; a `--server` address must be `https`, or
-  `http` to this machine only, and may carry no user name or password.
+- **The Socrata MCP server.** By default that is `https://socrata-mcp.civicaitools.org/mcp`; the `--server` setting names
+  another (`src/settings.ts`). It sends each query on to the Socrata portal the query names, or, for a portal pack, to
+  the pack's one portal.
+- **The CKAN MCP server.** By default that is `https://ckan-mcp.civicaitools.org/mcp`; the `--ckan-server` setting names
+  another (`src/settings.ts`). It sends each query on to the CKAN portal the query names. It reads only the portals its
+  operator lists, and refuses a call that names any other. For dati.gov.it, opendata.swiss and govdata.de, it reads the
+  portal at the address of that portal's API. A portal may redirect a call, at most five times, and only to a portal on
+  the same list.
+
+What holds for both:
+
+- An address given with `--server` or `--ckan-server` must be `https`, or `http` to this machine only, and may carry no
+  user name or password (`src/settings.ts`).
+- Which server a source's requests go to is decided in `src/catalog.ts`. `test/ckan.test.ts` runs both servers as local
+  stubs and finds at each only its own sources' requests.
 - Every request is made in `src/client.ts`, the one module that makes requests. `test/scaffold.test.ts` fails if any
   other file in `src/` makes a request or imports a network module.
 - What the inventory states about each receiver's logging is shown by `describe_source` and on the approval form
-  (`src/describe.ts`, `src/approval.ts`). For the Socrata server and the portals, the inventory states no logging facts
+  (`src/describe.ts`, `src/approval.ts`). For both servers and the portals, the inventory states no logging facts
   and leaves them to each operator's own statement. This release carries the Socrata MCP server operator's statement
   ([HOSTED.md](https://github.com/npstorey/socrata-mcp-server/blob/393a86dc3f9c7eaeaca567cf675dfa943c3e5eb6/HOSTED.md), read 2026-12-21) in `src/statement.ts`. For the default address, the form quotes its sentence
-  on what the server logs, with the date it was read and the page; for a server set with `--server`, it does not.
+  on what the server logs, with the date it was read and the page; for a server set with `--server`, it does not. The
+  release carries no statement for the CKAN MCP server: the form names its host and what the inventory states.
 
 ## When a request is sent
 
-- **Starting the server sends nothing.** The connection to the Socrata server opens at the first call that needs it,
-  never at startup (`src/server.ts`, `src/client.ts`).
+- **Starting the server sends nothing.** The connection to each server opens at the first call that needs it, never
+  at startup (`src/server.ts`, `src/client.ts`).
 - **`find_source` and `describe_source` send nothing.** They read the inventory file the package carries
   (`src/find.ts`, `src/describe.ts`). `test/outbound.test.ts` counts zero outbound requests across a session of them.
 - **`load_source` sends nothing before an approval.** The approval is either your answer on the form (Accept) or an
   `--allow` line in this server's arguments in your MCP configuration (`src/approval.ts`). A decline, a closed form,
   or no answer within 60 seconds sends nothing. `test/load.test.ts` records zero requests in each of those cases.
 - **After an approval, `load_source` sends the requests that load the source** (`src/load.ts`, `src/client.ts`): on the
-  first load of the process, the handshake (`initialize` and its notice) and the server's tool list (`tools/list`),
-  which is checked against the pins in the inventory (`src/call.ts`); then one request for the source's guidance, the
-  server's `skill-guidance` prompt with `modality: "local"`. The alias you asked for is not sent; a pack's portal is
-  applied on this machine, not sent with the guidance request.
-- **`call_tool` sends the arguments of a call to a loaded source's tool** to the Socrata server, which sends the query
+  first load from a server, the handshake (`initialize` and its notice) and the server's tool list (`tools/list`). The
+  Socrata server's is checked against the pins in the inventory (`src/call.ts`), and the CKAN server's against the tools
+  and arguments this package offers (`src/ckan-check.ts`). For a Socrata source, one request for its guidance follows,
+  the server's `skill-guidance` prompt with `modality: "local"`; the CKAN server's guidance is in this package, and no
+  request is made for it. The alias you asked for is not sent; a pack's portal is applied on this machine, not sent with
+  the guidance request.
+- **`call_tool` sends the arguments of a call to a loaded source's tool** to that source's server, which sends the query
   on to the portal (`src/call.ts`). For a portal pack, the pack's portal (and dataset) are filled in when a call leaves
   them out, and a call naming another portal or dataset is refused before anything is sent (`src/pack-filter.ts`). A
-  call to a source that is not loaded is refused before anything is sent.
-- **When the process ends,** the client sends one request that ends its connection at the server
+  call to a source that is not loaded is refused before anything is sent. So is a call to the CKAN server that carries
+  the argument `check_source_portal`, which makes it read a second portal, or SQL that is not one SELECT or WITH
+  statement (`src/ckan.ts`, `src/ckan-sql.ts`).
+- **When the process ends,** the client sends each server that gave it a session one request that ends it
   (`src/client.ts`, `endSessionOnExit`). If a call is still in flight then, the MCP client library first sends a
   notice that the call is cancelled (`notifications/cancelled`), which carries that request's id and the reason
   `Closing`, and none of the call's arguments.
@@ -72,13 +87,13 @@ The process writes its logs to standard error (stderr) only, one line per event,
 field of a log line after its event name is a number or a yes/no value, or a name from a fixed list; the line types
 in `src/log.ts` allow nothing else.
 
-- **The startup line:** the inventory's id, version and canonical hash, the router's version, the Socrata server's
-  address, each marked when it is not the release's default, and what `--allow` allows (`src/log.ts`, `logStartup`).
+- **The startup line:** the inventory's id, version and canonical hash, the router's version, the two servers'
+  addresses, each marked when it is not the release's default, and what `--allow` allows (`src/log.ts`, `logStartup`).
 - **A tool line per call:** the tool's name, its outcome from a fixed list, byte sizes, counts and time
   (`src/log.ts`, `logTool`, `logLoad`, `logCall`, `logApproval`).
-- **A request line per request to the Socrata server:** its HTTP method, its JSON-RPC method name from a fixed list,
-  its number in the run, its HTTP status and its time (`src/log.ts`, `logUpstream`).
-- **The request count, when the process ends:** the total of requests sent to the Socrata server in the run, and the
+- **A request line per request to a server:** which of the two servers it went to, its HTTP method, its JSON-RPC method
+  name from a fixed list, its number in the run, its HTTP status and its time (`src/log.ts`, `logUpstream`).
+- **The request count, when the process ends:** the total of requests sent to both servers in the run, and the
   count per JSON-RPC method name (`src/log.ts`, `logRequestTotals`; written by `src/client.ts`, `endSessionOnExit`).
 - **Never** a question's text, an argument's value, an alias asked for, the form's words, or a result's rows.
   `test/census.test.ts` places a distinct string in a question, an argument and a result, and finds it in no log line

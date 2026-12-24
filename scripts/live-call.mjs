@@ -2,7 +2,8 @@
 // One live call through this package's client, for the owner to run by hand after `npm run build`:
 //
 //   node scripts/live-call.mjs                      the release's default Socrata server
-//   node scripts/live-call.mjs --server <address>   another server (the tests use a local stub)
+//   node scripts/live-call.mjs --server <address>   another Socrata server (the tests use a local stub)
+// It sends nothing to the CKAN server.
 //
 // It makes one session and at most 8 requests: the 2025-era handshake (initialize, notifications/initialized),
 // tools/list, the pins check against the inventory's pins for data_cityofnewyork_us, one call of
@@ -65,7 +66,7 @@ const client = new ServerClient({
 });
 const state = new SourceState();
 state.loaded.add(ALIAS);
-// This script calls the Socrata server only: a request to the other server would be an error of its own.
+// This script calls the Socrata server only: a request to the CKAN server would be an error of its own.
 const none = () => Promise.reject(new Error('This script sends nothing to the CKAN server.'));
 const ctx = { catalog, state, clients: { socrata: client, ckan: { firstContact: none, callTool: none } } };
 const entry = catalog.byAlias.get(ALIAS);

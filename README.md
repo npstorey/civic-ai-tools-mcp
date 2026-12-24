@@ -29,7 +29,7 @@ Four tools, always the same four:
 ## Install in Claude Code
 
 The package is on npm. Either of these lines adds it. The first asks you before each source is loaded; the second
-allows every source on the Socrata MCP server, so they load without the form:
+allows every source on the Socrata MCP server, so they load without the form (the CKAN server still asks):
 
 ```
 claude mcp add civic-ai-tools -- npx -y civic-ai-tools-mcp
@@ -47,20 +47,30 @@ npm run build
 claude mcp add civic-ai-tools -- node "$PWD"/dist/server.js
 ```
 
-Add `--allow server:socrata` at the end of that last line to allow the Socrata sources. `claude mcp add` adds the
-server for the current project; put `--scope user` before the name to add it for every project.
+Add `--allow server:socrata` at the end of that last line to allow the Socrata sources, and `--allow ckan` to allow the
+CKAN server. `claude mcp add` adds the server for the current project; put `--scope user` before the name to add it for
+every project.
 
 ### Who receives a query
 
 - **Nothing is sent before an approval.** `find_source` and `describe_source` read only the inventory file this
   package carries. `load_source` sends nothing until you accept its form, or until an `--allow` line in this server's
   arguments allows the source. A decline, a closed form or no answer within 60 seconds sends nothing.
-- **After an approval,** a query goes to the Socrata MCP server at `socrata-mcp.civicaitools.org` (the default
-  address), which sends it on to the Socrata portal the query names; a portal pack's queries go only to its one portal.
-- **What each states about logging:** the inventory states no logging facts for the Socrata MCP server or for the
-  portals; it leaves them to each operator's own statement. This release carries the Socrata MCP server operator's
-  statement ([HOSTED.md](https://github.com/npstorey/socrata-mcp-server/blob/393a86dc3f9c7eaeaca567cf675dfa943c3e5eb6/HOSTED.md), read 2026-12-21): for the default address, the approval form quotes its sentence on
-  what the server logs, with the date it was read and the page. For a server set with `--server`, the form does not.
+- **After an approval of a Socrata source,** a query goes to the Socrata MCP server at `socrata-mcp.civicaitools.org`
+  (the default address), which sends it on to the Socrata portal the query names; a portal pack's queries go only to its
+  one portal.
+- **After an approval of the CKAN server,** a query goes to the CKAN MCP server at `ckan-mcp.civicaitools.org` (the
+  default address), which sends it on to the CKAN portal the query names. That server reads only the portals its operator
+  lists, and refuses a call that names any other. For dati.gov.it, opendata.swiss and govdata.de, it reads the portal at
+  the address of that portal's API. A portal may redirect a call, at most five times, and only to a portal on the same
+  list. One approval covers every portal on that list, until the app is closed.
+- **Each server is contacted only for its own sources.** An approval of one does not cover the other.
+- **What each states about logging:** the inventory states no logging facts for either server or for the portals; it
+  leaves them to each operator's own statement. This release carries the Socrata MCP server operator's statement
+  ([HOSTED.md](https://github.com/npstorey/socrata-mcp-server/blob/393a86dc3f9c7eaeaca567cf675dfa943c3e5eb6/HOSTED.md),
+  read 2026-12-21): for the default address, the approval form quotes its sentence on what the server logs, with the
+  date it was read and the page. For a server set with `--server`, the form does not. This release carries no statement
+  for the CKAN MCP server; its form names the host and says what the inventory states.
 - **What leaves your machine, and what the logs hold:** see [docs/privacy.md](docs/privacy.md). In short: the requests
   name this package and its version, no credential is read, the server writes no file, and its logs on stderr hold
   names, sizes and counts, never a question's text, an argument's value or a result's rows.
@@ -72,11 +82,21 @@ Each goes after the command, as in the install lines above:
 - `--allow <alias>` loads that source without the form; `--allow server:<alias>` does so for every source on that
   server. Repeatable. A value the inventory does not hold is refused at startup.
 - `--server <address>`: a Socrata MCP server of your own, in place of the default address.
+- `--ckan-server <address>`: a CKAN MCP server of your own, in place of the default address. It is used only if it has the
+  tools and arguments this package offers.
 - `--inventory <path>`: an inventory file of your own, in place of the one this package carries.
 - `--router <path>`: another build of the civic-ai-tools router, in place of the pinned one.
 
 A setting that is not the release's default is marked in the startup line on stderr and in every `describe_source` and
 `load_source` result.
+
+## CKAN portals
+
+- A call names its portal by address. Other places may have a CKAN portal that can be reached by its address, if the
+  operator lists it. This server has no list of CKAN portals, and no search for them.
+- The tool that runs SQL takes one SELECT or WITH statement that writes nothing. A call with any other SQL is not sent.
+- One argument of the CKAN server, `check_source_portal`, is not offered: it makes a call read a second portal. A call
+  that carries it is not sent.
 
 ## No signed record
 
