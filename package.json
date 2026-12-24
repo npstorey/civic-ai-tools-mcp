@@ -26,7 +26,7 @@
   "dependencies": {
     "@modelcontextprotocol/client": "2.6.0",
     "@modelcontextprotocol/server": "2.6.0",
-    "@typedstandards/civic-typed-router": "0.13.1"
+    "@typedstandards/civic-typed-router": "0.13.2"
   },
   "devDependencies": {
     "@types/node": "22.20.8",
