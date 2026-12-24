@@ -76,7 +76,7 @@ export function byteSize(value: unknown): number {
 }
 
 /** How a call_tool call ended, from a fixed set. */
-export type CallOutcomeName = 'sent' | 'not-a-name' | 'unknown-name' | 'not-loaded' | 'pack-refused' | 'pins-differ' | 'client-failed';
+export type CallOutcomeName = 'sent' | 'not-a-name' | 'unknown-name' | 'not-loaded' | 'pack-refused' | 'ckan-refused' | 'pins-differ' | 'client-failed';
 
 /** One call_tool call: its outcome, and sizes, counts and time. */
 export function logCall(outcome: CallOutcomeName, f: LogFields): void {

@@ -1,8 +1,9 @@
 // call_tool's work (P4 registers the tool): resolve the exposed name through the router's map, refuse a source that
-// is not loaded, apply a pack's fixed values, hold the server to the pins at first contact, call, and cut a long
-// result by rows. Every refusal happens before anything is sent.
+// is not loaded, apply a pack's fixed values, refuse what a CKAN call may not carry, hold the server to its check at
+// first contact, call, and cut a long result by rows. Every refusal happens before anything is sent.
 import type { BasePin, CivicManifestEntry } from '@typedstandards/civic-typed-router';
 import { addressOf, serverKindOf, type Catalog } from './catalog.js';
+import { ckanCallRefusal } from './ckan.js';
 import { ckanServerRefusal } from './ckan-check.js';
 import { ClientError, type ServerClient, type ToolResult } from './client.js';
 import { byteSize, logCall, type CallOutcomeName } from './log.js';
@@ -144,6 +145,10 @@ export async function callTool(ctx: CallContext, name: unknown, args: unknown): 
   if (entry === undefined) return done('unknown-name', refusal(CALL.unknownName));
   if (!ctx.state.loaded.has(entry.alias)) return done('not-loaded', refusal(CALL.notLoaded(entry.alias)));
 
+  const kind = serverKindOf(catalog, entry);
+  const ckanRefused = kind === 'ckan' ? ckanCallRefusal(resolved.upstreamName, callArgs) : undefined;
+  if (ckanRefused !== undefined) return done('ckan-refused', refusal(ckanRefused));
+
   let toSend = callArgs;
   let filled = 0;
   const filter = packFilterOf(entry);
@@ -164,7 +169,7 @@ export async function callTool(ctx: CallContext, name: unknown, args: unknown): 
   try {
     const differs = await pinsRefusal(ctx, entry);
     if (differs !== undefined) return done('pins-differ', refusal(differs));
-    const result = await ctx.clients[serverKindOf(catalog, entry)].callTool(resolved.upstreamName, toSend);
+    const result = await ctx.clients[kind].callTool(resolved.upstreamName, toSend);
     const cut = cutResult(result);
     const out: CallResult = { content: cut.content, ...(result.isError === true ? { isError: true as const } : {}) };
     return done('sent', out, {

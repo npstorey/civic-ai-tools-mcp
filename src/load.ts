@@ -107,7 +107,7 @@ function loadedText(ctx: LoadContext, entry: CivicManifestEntry, by: ApprovedBy,
   const prose = [
     LOAD.loaded(entry.alias, entry.displayName, approvedWords(ctx, entry, by)),
     ...(filter === undefined ? [] : [LOAD.portalRule(filter.portal, filter.datasetId)]),
-    ...(ckan ? [CKAN.hosts, CKAN.otherPlaces] : []),
+    ...(ckan ? [CKAN.hosts, CKAN.otherPlaces, CKAN.sqlLimit] : []),
     ...(entry.prompt?.citation === undefined ? [] : [LOAD.citation(entry.prompt.citation)]),
     LOAD.noRecord,
     catalog.provenanceLine,

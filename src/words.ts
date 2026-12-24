@@ -244,6 +244,11 @@ export const CKAN = {
     'Each call names one portal, by its address, in server_url. The CKAN server reads only the portals its operator lists, and refuses a call that names any other. ' +
     "For dati.gov.it, opendata.swiss and govdata.de, it reads the portal at the address of that portal's API. A portal may redirect a call, at most five times, and only to a portal on the same list.",
   otherPlaces: 'Other places may have a CKAN portal that can be reached by its address, if the operator lists it. This server has no list of CKAN portals, and no search for them.',
+  sqlLimit: 'ckan_datastore_search_sql takes one SELECT or WITH statement that writes nothing. A call with any other SQL is not sent.',
+  sqlRefused:
+    'The "sql" of this call is not one SELECT or WITH statement that writes nothing, or it cannot be read as one, so the call was not sent. Send one statement that begins with SELECT or WITH, with every quote and comment closed.',
+  withheldArgument: (argument: string): string =>
+    `This server does not offer the argument ${argument}, which makes a call read a second portal, one the call does not name. So the call was not sent. Make it again without that argument.`,
   serverDiffers: (host: string, differences: readonly string[]): string =>
     `The CKAN server at ${host} does not fit what this package offers of it, so the call was not sent. Differences: ${differences.join('; ')}.`,
   otherName: (name: string | undefined, expected: string): string =>
@@ -274,7 +279,7 @@ export const CALL_TOOL = {
   description: (limit: string): string =>
     'Call one tool of a source that load_source loaded. "name" is the tool\'s full name as load_source listed it (<alias>__<tool>); ' +
     '"arguments" are that tool\'s arguments, as its schema in the load_source result states them. ' +
-    'A call to a source that is not loaded, or outside the one portal a portal pack reads, is refused before anything is sent. ' +
+    'A call to a source that is not loaded, or outside the one portal a portal pack reads, is refused before anything is sent. So is a call to the CKAN server with SQL that is not one SELECT or WITH statement. ' +
     `A result over ${limit} characters is made to fit, and the result says so: JSON with rows is cut by rows, and any other text is cut by characters.`,
   name: "The tool's full name, <alias>__<tool>, as load_source listed it.",
   arguments: "The tool's arguments, as its schema in the load_source result states them.",

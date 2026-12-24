@@ -70,9 +70,11 @@ const SENT: readonly string[] = [
   'SELECT 1.5e3, .5, 10, a$b, a1 FROM t1',
   "SELECT date_trunc('month', \"open_dt\"::timestamp) m, count(*) FROM \"a-b\" GROUP BY 1 ORDER BY 2 DESC LIMIT 5",
   'SELECT(1)',
+  "SELECT 'a' -- c\n'b;', a delete FROM t",
+  `SELECT 'a'${' --'.repeat(5000)}`,
 ];
 for (const statement of SENT) {
-  test(`CKAN limits: the statement is sent as written: ${JSON.stringify(statement)}`, async () => {
+  test(`CKAN limits: the statement is sent as written: ${JSON.stringify(statement).slice(0, 200)}`, async () => {
     const r = await sql(statement);
     assert.equal(r.isError, false, r.text);
     assert.deepEqual(r.sent, [['ckan_datastore_search_sql', { server_url: PORTAL, sql: statement }]]);
@@ -100,6 +102,7 @@ const REFUSED: readonly unknown[] = [
   "SELECT '\\'; DELETE FROM t; --'",
   "SELECT E'\\'; DELETE FROM t; --",
   "SELECT E'a'\n'\\'', '\\'; DELETE FROM t; --'",
+  "SELECT 'a'\n''; DELETE FROM t; --'",
   // Quotes and comments that do not end.
   "SELECT 'a",
   'SELECT "a',
@@ -125,6 +128,8 @@ const REFUSED: readonly unknown[] = [
   'WITH a AS (SELECT 1) DELETE FROM t',
   'WITH a AS (SELECT 1) INSERT INTO t SELECT * FROM a',
   'WITH a AS (SELECT 1) UPDATE t SET x = 1',
+  'WITH RECURSIVE a AS (SELECT 1 x) SEARCH DEPTH FIRST BY x SET o DELETE FROM t',
+  'WITH RECURSIVE a AS (SELECT 1 x) CYCLE x SET c USING "p" UPDATE t SET x = 1',
   'SELECT * INTO t2 FROM t',
   'SELECT 1 a into t2',
   undefined,
