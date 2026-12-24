@@ -244,6 +244,21 @@ export const CKAN = {
     'Each call names one portal, by its address, in server_url. The CKAN server reads only the portals its operator lists, and refuses a call that names any other. ' +
     "For dati.gov.it, opendata.swiss and govdata.de, it reads the portal at the address of that portal's API. A portal may redirect a call, at most five times, and only to a portal on the same list.",
   otherPlaces: 'Other places may have a CKAN portal that can be reached by its address, if the operator lists it. This server has no list of CKAN portals, and no search for them.',
+  /** After a cut: how to get the rest, for each tool that answers with rows. */
+  next: {
+    packageSearch: 'For more datasets, page with start and a smaller rows.',
+    relevantDatasets: 'Ask for a smaller limit, or use a narrower query.',
+    packageShow: 'ckan_list_resources lists the resources of a dataset, and its format_filter lists those of one format.',
+    listResources: 'To list the resources of one format, use format_filter.',
+    datastoreSearch: 'For more rows, ask for fewer fields, or page with offset.',
+    datastoreSql: 'For more rows, select fewer columns, or page with LIMIT and OFFSET.',
+  },
+  cutRows: (kept: number, total: number, limit: string, rows: { readonly unit: string; readonly next: string }): string =>
+    `This result was cut to its first ${kept} of ${total} ${rows.unit}, to stay within ${limit} characters. The fields beside the ${rows.unit} are the server's, for the whole answer. ${rows.next}`,
+  cutCharacters: (limit: string, next: string): string => `This result was cut at ${limit} characters, so it ends mid-way and is not complete. ${next}`,
+  serverCutRows: (kept: number, total: number, rows: { readonly unit: string; readonly next: string }): string =>
+    `The CKAN server cut this answer to its first ${kept} of ${total} ${rows.unit}, to stay within its own limit. ${rows.next}`,
+  serverCut: (rows: { readonly next: string }): string => `The CKAN server cut this answer to stay within its own limit, so it is not complete. ${rows.next}`,
   sqlLimit: 'ckan_datastore_search_sql takes one SELECT or WITH statement that writes nothing. A call with any other SQL is not sent.',
   sqlRefused:
     'The "sql" of this call is not one SELECT or WITH statement that writes nothing, or it cannot be read as one, so the call was not sent. Send one statement that begins with SELECT or WITH, with every quote and comment closed.',

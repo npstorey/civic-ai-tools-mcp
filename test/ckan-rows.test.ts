@@ -80,7 +80,7 @@ test('CKAN rows: a JSON answer whose rows are not what makes it long is cut by c
 });
 
 test('CKAN rows: an answer that is only over the limit for its layout keeps every row, and says that it was written again', async () => {
-  const answer = { total: 300, records: many(300) };
+  const answer = { total: 250, records: many(250) };
   const [json = '', sentence = ''] = await blocks('ckan_datastore_search', JSON.stringify(answer, null, 10));
   assert.deepEqual(JSON.parse(json), answer);
   assert.match(sentence, /keeps every row/);

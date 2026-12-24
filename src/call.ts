@@ -3,14 +3,14 @@
 // first contact, call, and cut a long result by rows. Every refusal happens before anything is sent.
 import type { BasePin, CivicManifestEntry } from '@typedstandards/civic-typed-router';
 import { addressOf, serverKindOf, type Catalog } from './catalog.js';
-import { ckanCallRefusal } from './ckan.js';
+import { ckanCallRefusal, ckanRows, serverCutSentence, type RowShape } from './ckan.js';
 import { ckanServerRefusal } from './ckan-check.js';
 import { ClientError, type ServerClient, type ToolResult } from './client.js';
 import { byteSize, logCall, type CallOutcomeName } from './log.js';
 import { applyPackFilter, packFilterOf } from './pack-filter.js';
 import type { ServerKind } from './servers.js';
 import type { SourceState } from './state.js';
-import { CALL } from './words.js';
+import { CALL, CKAN } from './words.js';
 
 /** A result over this many characters is cut. */
 export const RESULT_CUT_CHARS = 50_000;
@@ -63,8 +63,13 @@ export async function pinsRefusal(ctx: CallContext, entry: CivicManifestEntry): 
 }
 
 /** The rows of a parsed result: the value itself when it is an array, or its `data` array (the Socrata server's
- *  answer shape). */
-function rowsOf(value: unknown): { rows: readonly unknown[]; rebuild: (rows: readonly unknown[]) => unknown } | undefined {
+ *  answer shape); for a CKAN tool, the array its `shape` names. */
+function rowsOf(value: unknown, shape: RowShape | undefined): { rows: readonly unknown[]; rebuild: (rows: readonly unknown[]) => unknown } | undefined {
+  if (shape !== undefined) {
+    const { key } = shape;
+    const rows = isRecord(value) ? value[key] : undefined;
+    return isRecord(value) && Array.isArray(rows) ? { rows, rebuild: (kept) => ({ ...value, [key]: kept }) } : undefined;
+  }
   if (Array.isArray(value)) return { rows: value, rebuild: (rows) => rows };
   if (isRecord(value) && Array.isArray(value.data)) return { rows: value.data, rebuild: (rows) => ({ ...value, data: rows }) };
   return undefined;
@@ -75,21 +80,23 @@ const LIMIT_WORDS = RESULT_CUT_CHARS.toLocaleString('en-US');
 /** One text over `limit` characters made to fit in all. JSON with rows is written again: whole, with a sentence saying
  *  it was re-formatted, when every row then fits; else cut by rows, as valid JSON with a sentence stating the rows
  *  kept. Any other text is cut by characters, with a sentence saying so. "Cut" is said only when something was
- *  dropped. */
-export function cutText(text: string, limit: number = RESULT_CUT_CHARS): { blocks: string[]; kept?: number; total?: number; reformatted?: true } {
+ *  dropped. `shape` is given for a CKAN tool with rows. */
+export function cutText(text: string, limit: number = RESULT_CUT_CHARS, shape?: RowShape): { blocks: string[]; kept?: number; total?: number; reformatted?: true } {
   if (text.length <= limit) return { blocks: [text] };
   const limitWords = limit === RESULT_CUT_CHARS ? LIMIT_WORDS : limit.toLocaleString('en-US');
+  const cutRows = (kept: number, total: number): string =>
+    shape === undefined ? CALL.cutRows(kept, total, limitWords) : CKAN.cutRows(kept, total, limitWords, shape);
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
     parsed = undefined;
   }
-  const found = parsed === undefined ? undefined : rowsOf(parsed);
+  const found = parsed === undefined ? undefined : rowsOf(parsed, shape);
   if (found !== undefined) {
     const total = found.rows.length;
     const indent = text.includes('\n') ? 2 : undefined;
-    const sentenceRoom = CALL.cutRows(total, total, limitWords).length + 1;
+    const sentenceRoom = cutRows(total, total).length + 1;
     const serialize = (n: number): string => JSON.stringify(found.rebuild(found.rows.slice(0, n)), null, indent);
     const room = limit - sentenceRoom;
     const reformatted = CALL.reformatted(limitWords);
@@ -101,23 +108,26 @@ export function cutText(text: string, limit: number = RESULT_CUT_CHARS): { block
       if (serialize(mid).length <= room) lo = mid;
       else hi = mid - 1;
     }
-    if (serialize(lo).length <= room) return { blocks: [serialize(lo), CALL.cutRows(lo, total, limitWords)], kept: lo, total };
+    if (serialize(lo).length <= room) return { blocks: [serialize(lo), cutRows(lo, total)], kept: lo, total };
   }
-  const sentence = CALL.cutCharacters(limitWords);
+  const sentence = shape === undefined ? CALL.cutCharacters(limitWords) : CKAN.cutCharacters(limitWords, shape.next);
   return { blocks: [text.slice(0, Math.max(0, limit - sentence.length - 1)), sentence] };
 }
 
 /** A server result with its text made to fit (cutText) when it is over the limit; `cut` is false when every row was
- *  kept. Non-text blocks pass as they are. */
-export function cutResult(result: ToolResult): { content: unknown[]; cut: boolean; kept?: number; total?: number } {
+ *  kept. Non-text blocks pass as they are. `shape` is given for a CKAN tool with rows. */
+export function cutResult(result: ToolResult, shape?: RowShape): { content: unknown[]; cut: boolean; kept?: number; total?: number } {
   const texts = result.content.filter((b): b is { type: 'text'; text: string } => isRecord(b) && b.type === 'text' && typeof b.text === 'string');
   const chars = texts.reduce((n, b) => n + b.text.length, 0);
-  if (chars <= RESULT_CUT_CHARS) return { content: [...result.content], cut: false };
-  const others = result.content.filter((b) => !texts.includes(b as { type: 'text'; text: string }));
   const joined = texts.length === 1 ? (texts[0]?.text ?? '') : texts.map((b) => b.text).join('\n');
-  const cut = cutText(joined);
+  // The CKAN server cuts its own long answers. That is said beside this package's own cut, if there is one.
+  const serverCut = shape === undefined ? undefined : serverCutSentence(joined, shape);
+  const said = serverCut === undefined ? [] : [{ type: 'text', text: serverCut }];
+  if (chars <= RESULT_CUT_CHARS) return { content: [...result.content, ...said], cut: false };
+  const others = result.content.filter((b) => !texts.includes(b as { type: 'text'; text: string }));
+  const cut = cutText(joined, RESULT_CUT_CHARS, shape);
   return {
-    content: [...cut.blocks.map((text) => ({ type: 'text', text })), ...others],
+    content: [...cut.blocks.map((text) => ({ type: 'text', text })), ...said, ...others],
     cut: cut.reformatted !== true,
     ...(cut.kept === undefined ? {} : { kept: cut.kept }),
     ...(cut.total === undefined ? {} : { total: cut.total }),
@@ -170,7 +180,7 @@ export async function callTool(ctx: CallContext, name: unknown, args: unknown): 
     const differs = await pinsRefusal(ctx, entry);
     if (differs !== undefined) return done('pins-differ', refusal(differs));
     const result = await ctx.clients[kind].callTool(resolved.upstreamName, toSend);
-    const cut = cutResult(result);
+    const cut = cutResult(result, kind === 'ckan' ? ckanRows(resolved.upstreamName) : undefined);
     const out: CallResult = { content: cut.content, ...(result.isError === true ? { isError: true as const } : {}) };
     return done('sent', out, {
       filled,
