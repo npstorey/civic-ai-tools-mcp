@@ -8,4 +8,4 @@ Who receives a call's arguments, in the order the data flows:
 - The operator of the Socrata MCP server. The inventory states no logging facts for it; it leaves them to that operator's own statement.
 - The operator of the portal data.cityofnewyork.us. The inventory states no logging facts for it; it leaves them to that operator's own statement.
 Tool names it offers: data_cityofnewyork_us__get_data, data_cityofnewyork_us__fetch.
-Inventory civic 2026-12-10.2 (canonical hash 46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934); router 0.13.1; Socrata server https://socrata-mcp.civicaitools.org/mcp.
+Inventory civic 2026-12-20.1 (canonical hash 78457cdb578e8217352d587d8cf3391e547014c91335c0cdca95bf4296bb67c1); router 0.13.2; Socrata server https://socrata-mcp.civicaitools.org/mcp.

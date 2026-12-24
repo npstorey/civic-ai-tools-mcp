@@ -22,7 +22,7 @@ import { at } from './root.js';
 import { connect, ERAS, type Connection, type ConnectOptions } from './mcp.js';
 import { startStub, type StubOptions } from './stub.js';
 
-const STATED_HASH = '46c80c9a71c58559b4f390b5894f20f259155614bcb8d0f3e71345db30017934';
+const STATED_HASH = '78457cdb578e8217352d587d8cf3391e547014c91335c0cdca95bf4296bb67c1';
 const PACK = 'data_cityofnewyork_us';
 const SERVER = 'socrata';
 const OWN_SERVER = 'http://127.0.0.1:9/mcp';

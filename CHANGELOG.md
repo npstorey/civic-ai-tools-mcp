@@ -7,6 +7,12 @@ date, `## [0.1.0] — 2026-12-21`; `scripts/publish.mjs` checks that form.
 
 ## [Unreleased]
 
+### Changed
+
+- The router moves to `@typedstandards/civic-typed-router` 0.13.2 and the vendored civic inventory to version
+  `2026-12-20.1` (hub tag `civic-inventory/2026-12-20.1`), together (#13). The one entry that changed is not callable
+  through this server; the callable entries and their number are the same.
+
 ### Fixed
 
 - "The Socrata server could not be reached" is not said of a server whose answer ended with no message for the request
