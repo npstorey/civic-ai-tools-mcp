@@ -141,18 +141,21 @@ test('logs: stderr names tools and sizes, never the query or the alias given', a
 
 const DEFAULT_SERVER = 'https://socrata-mcp.civicaitools.org/mcp';
 const OWN_SERVER = 'http://127.0.0.1:9/mcp';
+const DEFAULT_CKAN_SERVER = 'https://ckan-mcp.civicaitools.org/mcp';
+const OWN_CKAN_SERVER = 'http://127.0.0.1:10/mcp';
 
 interface Parts {
   readonly inventory: string;
   readonly router: string;
   readonly server: string;
+  readonly ckanServer: string;
 }
 
-/** The provenance line's three items: inventory, router, server. */
+/** The provenance line's four items: inventory, router and the two servers. */
 function parts(line: string): Parts {
-  const m = /^(Inventory .*); (router .*); (Socrata server .*)$/.exec(line);
-  assert.ok(m !== null, `three items in: ${line}`);
-  return { inventory: m[1] ?? '', router: m[2] ?? '', server: m[3] ?? '' };
+  const m = /^(Inventory .*); (router .*); (Socrata server .*); (CKAN server .*)$/.exec(line);
+  assert.ok(m !== null, `four items in: ${line}`);
+  return { inventory: m[1] ?? '', router: m[2] ?? '', server: m[3] ?? '', ckanServer: m[4] ?? '' };
 }
 
 function describeRuns(r: Run): string {
@@ -162,17 +165,18 @@ function describeRuns(r: Run): string {
   return line;
 }
 
-test('C6: with defaults, the startup line and describe_source name the server, inventory and router, unmarked', async () => {
+test('C6: with defaults, the startup line and describe_source name both servers, inventory and router, unmarked', async () => {
   const r = await run([], [describeSocrata]);
   const startup = startupLine(r.stderr);
   const p = parts(startup);
   assert.ok(p.server.startsWith(`Socrata server ${DEFAULT_SERVER}`), p.server);
-  for (const part of [p.inventory, p.router, p.server]) assert.doesNotMatch(part, MARK, part);
+  assert.equal(p.ckanServer, `CKAN server ${DEFAULT_CKAN_SERVER}.`);
+  for (const part of Object.values(p)) assert.doesNotMatch(part, MARK, part);
   assert.equal(describeLastLine(r), startup);
   assert.match(describeRuns(r), /socrata-mcp\.civicaitools\.org/);
 });
 
-test('C6: each of --server, --inventory and --router marks its own item, alone and all three together', async () => {
+test('C6: each of --server, --ckan-server, --inventory and --router marks its own item, alone and all together', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'civic-ai-tools-mcp-'));
   try {
     const inventory = path.join(dir, 'inventory.json');
@@ -184,16 +188,17 @@ test('C6: each of --server, --inventory and --router marks its own item, alone a
 
     const cases: ReadonlyArray<{ args: string[]; marked: ReadonlyArray<keyof Parts> }> = [
       { args: ['--server', OWN_SERVER], marked: ['server'] },
+      { args: ['--ckan-server', OWN_CKAN_SERVER], marked: ['ckanServer'] },
       { args: ['--inventory', inventory], marked: ['inventory'] },
       { args: ['--router', router], marked: ['router'] },
-      { args: [`--server=${OWN_SERVER}`, '--inventory', inventory, '--router', router], marked: ['inventory', 'router', 'server'] },
+      { args: [`--server=${OWN_SERVER}`, `--ckan-server=${OWN_CKAN_SERVER}`, '--inventory', inventory, '--router', router], marked: ['inventory', 'router', 'server', 'ckanServer'] },
     ];
     for (const c of cases) {
       const r = await run(c.args, [describeSocrata]);
       assert.equal(r.code, 0, `${c.args.join(' ')}: ${r.stderr}`);
       const startup = startupLine(r.stderr);
       const p = parts(startup);
-      for (const key of ['inventory', 'router', 'server'] as const) {
+      for (const key of ['inventory', 'router', 'server', 'ckanServer'] as const) {
         if (c.marked.includes(key)) assert.match(p[key], MARK, `${c.args.join(' ')}: ${key} marked`);
         else assert.doesNotMatch(p[key], MARK, `${c.args.join(' ')}: ${key} not marked`);
       }
@@ -202,6 +207,7 @@ test('C6: each of --server, --inventory and --router marks its own item, alone a
         assert.ok(p.server.startsWith(`Socrata server ${OWN_SERVER}`), p.server);
         assert.match(describeRuns(r), /127\.0\.0\.1:9/);
       }
+      if (c.marked.includes('ckanServer')) assert.ok(p.ckanServer.startsWith(`CKAN server ${OWN_CKAN_SERVER}`), p.ckanServer);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });

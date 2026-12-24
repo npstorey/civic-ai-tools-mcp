@@ -78,7 +78,8 @@ test('C5: the tool words say "inventory" and give the counts derived from the fi
   const server = raw.entries.find((e) => e.kind === 'server' && e.sourceId === 'socrata');
   assert.ok(server);
   const packs = raw.entries.filter((e) => e.kind === 'pack' && e.base === server.id).length;
-  const callable = packs + 1;
+  // The packs, the Socrata server and the CKAN server.
+  const callable = packs + 2;
   const notReached = raw.entries.length - callable;
   const catalog = createCatalog({});
   assert.deepEqual(catalog.counts, { callable, packs, notReached });

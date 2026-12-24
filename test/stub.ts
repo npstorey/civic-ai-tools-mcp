@@ -68,6 +68,15 @@ interface Fixture {
 
 export const FIXTURE: Fixture = JSON.parse(readFileSync(at('test', 'fixtures', 'socrata-tools.json'), 'utf8')) as Fixture;
 
+/** The CKAN server's name, version and the seven tools this package offers, from the tools/list answer of the hosted
+ *  server at version 0.4.146. The stub answers with them when a test passes `CKAN_STUB`. */
+export const CKAN_FIXTURE: Pick<Fixture, 'serverInfo' | 'tools'> = JSON.parse(readFileSync(at('test', 'fixtures', 'ckan-tools.json'), 'utf8')) as Pick<Fixture, 'serverInfo' | 'tools'>;
+export const CKAN_STUB: StubOptions = {
+  serverInfo: CKAN_FIXTURE.serverInfo,
+  tools: CKAN_FIXTURE.tools,
+  call: () => ({ kind: 'result', result: { content: [{ type: 'text', text: 'a CKAN answer' }] } }),
+};
+
 type PromptResult = { readonly description: string; readonly messages: ReadonlyArray<{ role: string; content: { type: string; text: string } }> };
 
 /**

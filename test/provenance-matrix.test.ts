@@ -1,7 +1,7 @@
-// AC12, the full matrix: with the release's defaults, and with each of a non-default --server, --inventory and
-// --router alone and all three together, every describe_source result (found and not) and every load_source result
+// AC12, the full matrix: with the release's defaults, and with each of a non-default --server, --ckan-server,
+// --inventory and --router alone and all together, every describe_source result (found and not) and every load_source result
 // (loaded, already loaded, the form, declined, cancelled, no answer, needs-allow, unknown alias, failed) carries the
-// run's provenance line: the inventory's id, version and canonical hash and the router's version, each item marked
+// run's provenance line: the inventory's id, version and canonical hash, the router's version and both servers' addresses, each item marked
 // exactly when its setting is not the release's default. The startup line for the same settings is in
 // test/provenance.test.ts. The client sends only to a local stub on 127.0.0.1, whatever address the catalog names.
 import { test } from 'node:test';
@@ -16,7 +16,7 @@ import { describeSource } from '../dist/describe.js';
 import { loadRouterBuild } from '../dist/router.js';
 import { createRuntime, type RuntimeOptions } from '../dist/server.js';
 import type { Settings } from '../dist/settings.js';
-import { DEFAULT_SERVER } from '../dist/settings.js';
+import { DEFAULT_CKAN_SERVER, DEFAULT_SERVER } from '../dist/settings.js';
 import { LOAD, NOT_DEFAULT_INVENTORY, NOT_DEFAULT_ROUTER_SET, NOT_DEFAULT_SERVER } from '../dist/words.js';
 import { at } from './root.js';
 import { connect, ERAS, type Connection, type ConnectOptions } from './mcp.js';
@@ -26,14 +26,15 @@ const STATED_HASH = '78457cdb578e8217352d587d8cf3391e547014c91335c0cdca95bf4296b
 const PACK = 'data_cityofnewyork_us';
 const SERVER = 'socrata';
 const OWN_SERVER = 'http://127.0.0.1:9/mcp';
+const OWN_CKAN_SERVER = 'http://127.0.0.1:10/mcp';
 const pkg = JSON.parse(readFileSync(at('package.json'), 'utf8')) as { name: string; version: string };
 const routerVersion = (JSON.parse(readFileSync(at('node_modules', '@typedstandards', 'civic-typed-router', 'package.json'), 'utf8')) as { version: string })
   .version;
 const raw = JSON.parse(readFileSync(at('inventory', 'civic-inventory.json'), 'utf8')) as { id: string; version: string };
 
-type Item = 'inventory' | 'router' | 'server';
-const ITEMS: readonly Item[] = ['inventory', 'router', 'server'];
-const MARKS: Record<Item, string> = { inventory: NOT_DEFAULT_INVENTORY, router: NOT_DEFAULT_ROUTER_SET, server: NOT_DEFAULT_SERVER };
+type Item = 'inventory' | 'router' | 'server' | 'ckanServer';
+const ITEMS: readonly Item[] = ['inventory', 'router', 'server', 'ckanServer'];
+const MARKS: Record<Item, string> = { inventory: NOT_DEFAULT_INVENTORY, router: NOT_DEFAULT_ROUTER_SET, server: NOT_DEFAULT_SERVER, ckanServer: "[not the release's default: a server address set with --ckan-server]" };
 
 interface Case {
   readonly name: string;
@@ -42,9 +43,10 @@ interface Case {
 const CASES: readonly Case[] = [
   { name: 'defaults', marked: [] },
   { name: '--server', marked: ['server'] },
+  { name: '--ckan-server', marked: ['ckanServer'] },
   { name: '--inventory', marked: ['inventory'] },
   { name: '--router', marked: ['router'] },
-  { name: 'all three', marked: ['inventory', 'router', 'server'] },
+  { name: 'all four', marked: ['inventory', 'router', 'server', 'ckanServer'] },
 ];
 
 interface Fixture {
@@ -73,7 +75,8 @@ function fixture(): Fixture {
 }
 
 async function catalogFor(c: Case, f: Fixture): Promise<Catalog> {
-  const settings: { server?: string; inventoryPath?: string } = {};
+  const settings: { server?: string; ckanServer?: string; inventoryPath?: string } = {};
+  if (c.marked.includes('ckanServer')) settings.ckanServer = OWN_CKAN_SERVER;
   if (c.marked.includes('server')) settings.server = OWN_SERVER;
   if (c.marked.includes('inventory')) settings.inventoryPath = f.inventory;
   const build = c.marked.includes('router') ? await loadRouterBuild(f.router) : undefined;
@@ -82,9 +85,9 @@ async function catalogFor(c: Case, f: Fixture): Promise<Catalog> {
 
 /** The line names the inventory and router this case runs on, and marks exactly the case's items. */
 function assertLine(line: string, c: Case, f: Fixture): void {
-  const m = /^(Inventory .*); (router .*); (Socrata server .*)$/.exec(line);
-  assert.ok(m !== null, `${c.name}: three items in: ${line}`);
-  const parts: Record<Item, string> = { inventory: m[1] ?? '', router: m[2] ?? '', server: m[3] ?? '' };
+  const m = /^(Inventory .*); (router .*); (Socrata server .*); (CKAN server .*)$/.exec(line);
+  assert.ok(m !== null, `${c.name}: four items in: ${line}`);
+  const parts: Record<Item, string> = { inventory: m[1] ?? '', router: m[2] ?? '', server: m[3] ?? '', ckanServer: m[4] ?? '' };
   const own = c.marked.includes('inventory');
   assert.ok(
     parts.inventory.startsWith(`Inventory ${raw.id} ${own ? f.inventoryVersion : raw.version} (canonical hash ${own ? f.inventoryHash : STATED_HASH})`),
@@ -92,6 +95,7 @@ function assertLine(line: string, c: Case, f: Fixture): void {
   );
   assert.ok(parts.router.startsWith(`router ${routerVersion}`), `${c.name}: ${parts.router}`);
   assert.ok(parts.server.startsWith(`Socrata server ${c.marked.includes('server') ? OWN_SERVER : DEFAULT_SERVER}`), `${c.name}: ${parts.server}`);
+  assert.ok(parts.ckanServer.startsWith(`CKAN server ${c.marked.includes('ckanServer') ? OWN_CKAN_SERVER : DEFAULT_CKAN_SERVER}`), `${c.name}: ${parts.ckanServer}`);
   for (const item of ITEMS) {
     if (c.marked.includes(item)) assert.ok(parts[item].includes(MARKS[item]), `${c.name}: ${item} marked: ${parts[item]}`);
     else assert.doesNotMatch(parts[item], /not the release's default/, `${c.name}: ${item} not marked`);

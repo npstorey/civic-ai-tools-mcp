@@ -45,12 +45,12 @@ test('C2: the manifest and the router build, one manifest entry per inventory en
 
 test('C3: the callable count equals one derived from the raw kind and base fields', () => {
   const entries = rawEntries(raw);
-  const servers = entries.filter((e) => e.kind === 'server' && e.sourceId === 'socrata');
-  assert.equal(servers.length, 1);
-  const [server] = servers;
-  assert.ok(server);
+  const [server, ...others] = entries.filter((e) => e.kind === 'server' && e.sourceId === 'socrata');
+  const [ckan, ...otherCkan] = entries.filter((e) => e.kind === 'server' && e.sourceId === 'ckan-server');
+  assert.ok(server !== undefined && ckan !== undefined);
+  assert.deepEqual([...others, ...otherCkan], []);
   const packs = entries.filter((e) => e.kind === 'pack' && e.base === server.id);
-  const expected = [server.sourceId, ...packs.map((e) => e.sourceId)].sort();
+  const expected = [server.sourceId, ckan.sourceId, ...packs.map((e) => e.sourceId)].sort();
 
   const loaded = loadInventory();
   assert.equal(loaded.callableCount, expected.length);

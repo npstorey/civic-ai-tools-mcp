@@ -22,7 +22,7 @@ function offending(pattern: RegExp, files = sourceFiles()): string[] {
 }
 
 test('C3: src/ types no inventory count', () => {
-  assert.deepEqual(offending(/\b(93|92|100)\b/), []);
+  assert.deepEqual(offending(/\b(94|93|92|100)\b/), []);
 });
 
 /** Node's modules that open a connection, resolve a name or start a process, named with or without `node:`, in an
