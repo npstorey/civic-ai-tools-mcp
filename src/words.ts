@@ -177,6 +177,12 @@ export const CLIENT = {
   /** The same during the handshake or the tool list. */
   contactCut:
     "The connection to the Socrata server ended while this client was opening it, before the server's answer was complete, so the call was not sent.",
+  /** Bytes that are not valid HTTP, in answer to the call. What sent them may be another program than the server. */
+  answerNotHttp:
+    "The Socrata server's address answered, but not with a valid HTTP response, so the call has no result: the call was sent, whether it ran is not known, and it was not sent again.",
+  /** The same in answer to the handshake or the tool list. */
+  contactNotHttp:
+    "The Socrata server's address answered while this client was opening the connection, but not with a valid HTTP response, so the call was not sent.",
   /** An error the MCP SDK made on this machine before the call was sent, such as an output schema it cannot use. */
   stoppedUnsent: 'The MCP client on this machine stopped the call with an error of its own, so the call was not sent.',
   unreachable: 'The Socrata server could not be reached, so the call has no result; it was not sent again.',

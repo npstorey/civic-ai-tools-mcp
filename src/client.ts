@@ -24,6 +24,8 @@
 // - Nor is it said of a server whose answer ended with no message for the request, or whose connection ended before the
 //   answer was complete. Each has its own sentence, and the call ends when the answer does: nothing more can arrive on it,
 //   and this client opens no other stream.
+// - Nor is it said when something at the address answered with bytes that are not valid HTTP. The sentence says that, and
+//   does not say that the server answered: another program may have.
 // - When the connection closes, a call that was sent and not answered says so; a call not yet sent is not sent, and says
 //   that.
 // - It ends its session at the server (an HTTP DELETE with the session's id) on `close()`, and when the process's
@@ -79,7 +81,7 @@ export interface SocrataClientOptions {
 }
 
 /** Why a call has no result. */
-export type ClientFailure = 'time-limit' | 'busy' | 'budget' | 'closed' | 'closed-in-flight' | 'http' | 'refused' | 'local' | 'empty' | 'cut' | 'unreachable';
+export type ClientFailure = 'time-limit' | 'busy' | 'budget' | 'closed' | 'closed-in-flight' | 'http' | 'refused' | 'local' | 'empty' | 'cut' | 'not-http' | 'unreachable';
 
 /** A call that has no result: its kind and the sentence for the model. */
 export class ClientError extends Error {
@@ -162,6 +164,11 @@ class AnswerEmpty extends Error {
 /** The connection to the server ended before its answer was complete. */
 class AnswerCut extends Error {
   override readonly name = 'AnswerCut';
+}
+
+/** What answered at the server's address did not answer with valid HTTP. */
+class AnswerNotHttp extends Error {
+  override readonly name = 'AnswerNotHttp';
 }
 
 /** A first-come queue of `size` slots. A waiter whose signal aborts leaves the queue. */
@@ -323,6 +330,7 @@ export class SocrataClient {
     } catch (err) {
       end();
       if (own.signal.aborted) throw own.signal.reason;
+      if (notHttp(err)) throw new AnswerNotHttp();
       throw endedBeforeAnswer(err) ? new AnswerCut() : err;
     }
     status = response.status;
@@ -486,6 +494,7 @@ export class SocrataClient {
       if (r instanceof AnswerUnusable) return new ClientError('local', call.sent ? CLIENT.answerRejected : CLIENT.contactRejected);
       if (r instanceof AnswerEmpty) return new ClientError('empty', call.sent ? CLIENT.answerEmpty : CLIENT.contactEmpty);
       if (r instanceof AnswerCut) return new ClientError('cut', call.sent ? CLIENT.answerCut : CLIENT.contactCut);
+      if (r instanceof AnswerNotHttp) return new ClientError('not-http', call.sent ? CLIENT.answerNotHttp : CLIENT.contactNotHttp);
     }
     const status = httpStatusOf(err);
     if (status !== undefined) return new ClientError('http', CLIENT.http(status));
@@ -579,8 +588,8 @@ function isUnusableAnswer(err: unknown): boolean {
   return err instanceof SyntaxError || (err instanceof Error && err.name === 'ZodError');
 }
 
-/** What `fetch` gives as the cause of its error: a code, and the system call that failed. */
-function causeOf(err: unknown): { readonly code?: unknown; readonly syscall?: unknown } {
+/** What `fetch` gives as the cause of its error: a name, a code, and the system call that failed. */
+function causeOf(err: unknown): { readonly name?: unknown; readonly code?: unknown; readonly syscall?: unknown } {
   const cause = err instanceof Error ? err.cause : undefined;
   return typeof cause === 'object' && cause !== null ? cause : {};
 }
@@ -589,6 +598,12 @@ function causeOf(err: unknown): { readonly code?: unknown; readonly syscall?: un
  *  connection that was reset is not counted, since a reset in the TLS handshake raises the same error. */
 function endedBeforeAnswer(err: unknown): boolean {
   return causeOf(err).code === 'UND_ERR_SOCKET';
+}
+
+/** Whether a request got bytes that are not valid HTTP in place of an answer. `fetch` marks this by the name of the cause
+ *  alone: it carries no code. */
+function notHttp(err: unknown): boolean {
+  return causeOf(err).name === 'HTTPParserError';
 }
 
 /** Whether a body stopped because its connection ended, closed or reset, and not because its bytes could not be decoded. */
