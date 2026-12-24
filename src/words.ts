@@ -259,9 +259,16 @@ export const CKAN = {
   serverCutRows: (kept: number, total: number, rows: { readonly unit: string; readonly next: string }): string =>
     `The CKAN server cut this answer to its first ${kept} of ${total} ${rows.unit}, to stay within its own limit. ${rows.next}`,
   serverCut: (rows: { readonly next: string }): string => `The CKAN server cut this answer to stay within its own limit, so it is not complete. ${rows.next}`,
-  sqlLimit: 'ckan_datastore_search_sql takes one SELECT or WITH statement that writes nothing. A call with any other SQL is not sent.',
-  sqlRefused:
-    'The "sql" of this call is not one SELECT or WITH statement that writes nothing, or it cannot be read as one, so the call was not sent. Send one statement that begins with SELECT or WITH, with every quote and comment closed.',
+  sqlLimit: 'ckan_datastore_search_sql takes one SELECT or WITH statement that writes nothing. A call with any other SQL is not sent. Write a column or table named insert, update, delete, merge or into in double quotes.',
+  sqlRefused: {
+    'not-one':
+      'The "sql" of this call is not one statement that begins with SELECT or WITH, so the call was not sent. Send one such statement, and no other after it.',
+    writes:
+      'The "sql" of this call holds INSERT, UPDATE, DELETE, MERGE or INTO outside quotes, so the call was not sent: a statement that writes is not sent. If the word is the name of a column or a table, write the name in double quotes, as it is written in the table.',
+    unread:
+      'The "sql" of this call cannot be read in one way, so the call was not sent. Close every quote and comment, and put a space between a number and a word after it. ' +
+      "If a backslash stands before a closing quote, write that text as E'...' with each backslash doubled: E'\\\\' is one backslash.",
+  },
   withheldArgument: (argument: string): string =>
     `This server does not offer the argument ${argument}, which makes a call read a second portal, one the call does not name. So the call was not sent. Make it again without that argument.`,
   serverDiffers: (host: string, differences: readonly string[]): string =>

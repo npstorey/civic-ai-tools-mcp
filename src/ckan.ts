@@ -1,6 +1,6 @@
 // What this package offers of the CKAN server: the inventory's CKAN entry, less one argument; and what a call may carry.
 import type { CivicManifestEntry } from '@typedstandards/civic-typed-router';
-import { isOneReadStatement } from './ckan-sql.js';
+import { sqlProblem } from './ckan-sql.js';
 import { isRecord } from './schema.js';
 import { CKAN } from './words.js';
 
@@ -49,8 +49,8 @@ export function serverCutSentence(text: string, shape: RowShape): string | undef
  *  have is not refused here, as for a Socrata call: the server answers for it. */
 export function ckanCallRefusal(tool: string, args: Readonly<Record<string, unknown>>): string | undefined {
   if (Object.hasOwn(args, WITHHELD_ARGUMENT)) return CKAN.withheldArgument(WITHHELD_ARGUMENT);
-  if (tool === SQL_TOOL && !isOneReadStatement(args.sql)) return CKAN.sqlRefused;
-  return undefined;
+  const problem = tool === SQL_TOOL ? sqlProblem(args.sql) : undefined;
+  return problem === undefined ? undefined : CKAN.sqlRefused[problem];
 }
 
 type Tool = CivicManifestEntry['tools'][number];
