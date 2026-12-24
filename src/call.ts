@@ -80,8 +80,8 @@ const LIMIT_WORDS = RESULT_CUT_CHARS.toLocaleString('en-US');
 /** One text over `limit` characters made to fit in all. JSON with rows is written again: whole, with a sentence saying
  *  it was re-formatted, when every row then fits; else cut by rows, as valid JSON with a sentence stating the rows
  *  kept. Any other text is cut by characters, with a sentence saying so. "Cut" is said only when something was
- *  dropped. `shape` is given for a CKAN tool with rows. */
-export function cutText(text: string, limit: number = RESULT_CUT_CHARS, shape?: RowShape): { blocks: string[]; kept?: number; total?: number; reformatted?: true } {
+ *  dropped. `shape` is given for a CKAN tool with rows; `reserved` is room within the limit that the caller fills. */
+export function cutText(text: string, limit: number = RESULT_CUT_CHARS, shape?: RowShape, reserved = 0): { blocks: string[]; kept?: number; total?: number; reformatted?: true } {
   if (text.length <= limit) return { blocks: [text] };
   const limitWords = limit === RESULT_CUT_CHARS ? LIMIT_WORDS : limit.toLocaleString('en-US');
   const cutRows = (kept: number, total: number): string =>
@@ -98,9 +98,9 @@ export function cutText(text: string, limit: number = RESULT_CUT_CHARS, shape?: 
     const indent = text.includes('\n') ? 2 : undefined;
     const sentenceRoom = cutRows(total, total).length + 1;
     const serialize = (n: number): string => JSON.stringify(found.rebuild(found.rows.slice(0, n)), null, indent);
-    const room = limit - sentenceRoom;
+    const room = limit - reserved - sentenceRoom;
     const reformatted = CALL.reformatted(limitWords);
-    if (serialize(total).length + reformatted.length + 1 <= limit) return { blocks: [serialize(total), reformatted], reformatted: true };
+    if (serialize(total).length + reformatted.length + 1 <= limit - reserved) return { blocks: [serialize(total), reformatted], reformatted: true };
     let lo = 0;
     let hi = total;
     while (lo < hi) {
@@ -111,7 +111,7 @@ export function cutText(text: string, limit: number = RESULT_CUT_CHARS, shape?: 
     if (serialize(lo).length <= room) return { blocks: [serialize(lo), cutRows(lo, total)], kept: lo, total };
   }
   const sentence = shape === undefined ? CALL.cutCharacters(limitWords) : CKAN.cutCharacters(limitWords, shape.next);
-  return { blocks: [text.slice(0, Math.max(0, limit - sentence.length - 1)), sentence] };
+  return { blocks: [text.slice(0, Math.max(0, limit - reserved - sentence.length - 1)), sentence] };
 }
 
 /** A server result with its text made to fit (cutText) when it is over the limit; `cut` is false when every row was
@@ -125,7 +125,7 @@ export function cutResult(result: ToolResult, shape?: RowShape): { content: unkn
   const said = serverCut === undefined ? [] : [{ type: 'text', text: serverCut }];
   if (chars <= RESULT_CUT_CHARS) return { content: [...result.content, ...said], cut: false };
   const others = result.content.filter((b) => !texts.includes(b as { type: 'text'; text: string }));
-  const cut = cutText(joined, RESULT_CUT_CHARS, shape);
+  const cut = cutText(joined, RESULT_CUT_CHARS, shape, serverCut === undefined ? 0 : serverCut.length + 1);
   return {
     content: [...cut.blocks.map((text) => ({ type: 'text', text })), ...said, ...others],
     cut: cut.reformatted !== true,

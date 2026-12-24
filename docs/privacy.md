@@ -15,15 +15,18 @@ The process sends requests to two addresses, each only for its own sources, and 
   another (`src/settings.ts`). It sends each query on to the Socrata portal the query names, or, for a portal pack, to
   the pack's one portal.
 - **The CKAN MCP server.** By default that is `https://ckan-mcp.civicaitools.org/mcp`; the `--ckan-server` setting names
-  another (`src/settings.ts`). It sends each query on to the CKAN portal the query names. It reads only the portals its
-  operator lists, and refuses a call that names any other. For dati.gov.it, opendata.swiss and govdata.de, it reads the
-  portal at the address of that portal's API. A portal may redirect a call, at most five times, and only to a portal on
-  the same list.
+  another (`src/settings.ts`). It sends each query on to the CKAN portal the query names. The server at the default
+  address reads only the portals its operator lists, and refuses a call that names any other. For dati.gov.it,
+  opendata.swiss and govdata.de, it reads the portal at the address of that portal's API. A portal may redirect a call,
+  at most five times, and only to a portal on the same list. The CKAN MCP server at another address decides which
+  portals it reads (`src/describe.ts`).
 
 What holds for both:
 
 - An address given with `--server` or `--ckan-server` must be `https`, or `http` to this machine only, and may carry no
   user name or password (`src/settings.ts`).
+- A request goes only to the address set. The process follows no redirect, and refuses a request for any other address
+  before it is sent (`src/client.ts`, `test/client-redirect.test.ts`).
 - Which server a source's requests go to is decided in `src/catalog.ts`. `test/ckan.test.ts` runs both servers as local
   stubs and finds at each only its own sources' requests.
 - Every request is made in `src/client.ts`, the one module that makes requests. `test/scaffold.test.ts` fails if any
@@ -92,7 +95,8 @@ in `src/log.ts` allow nothing else.
 - **A tool line per call:** the tool's name, its outcome from a fixed list, byte sizes, counts and time
   (`src/log.ts`, `logTool`, `logLoad`, `logCall`, `logApproval`).
 - **A request line per request to a server:** which of the two servers it went to, its HTTP method, its JSON-RPC method
-  name from a fixed list, its number in the run, its HTTP status and its time (`src/log.ts`, `logUpstream`).
+  name from a fixed list, its number among the requests to that server in the run, its HTTP status and its time
+  (`src/log.ts`, `logUpstream`).
 - **The request count, when the process ends:** the total of requests sent to both servers in the run, and the
   count per JSON-RPC method name (`src/log.ts`, `logRequestTotals`; written by `src/client.ts`, `endSessionOnExit`).
 - **Never** a question's text, an argument's value, an alias asked for, the form's words, or a result's rows.

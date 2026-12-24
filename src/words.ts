@@ -246,10 +246,17 @@ export const CALL = {
 
 /** The CKAN server's own sentences: what a call through it reaches, and the check of the server. */
 export const CKAN = {
+  /** What holds of the server at the release's default address only: its operator's list, and how it reads it. */
   hosts:
     'Each call names one portal, by its address, in server_url. The CKAN server reads only the portals its operator lists, and refuses a call that names any other. ' +
     "For dati.gov.it, opendata.swiss and govdata.de, it reads the portal at the address of that portal's API. A portal may redirect a call, at most five times, and only to a portal on the same list.",
   otherPlaces: 'Other places may have a CKAN portal that can be reached by its address, if the operator lists it. This server has no list of CKAN portals, and no search for them.',
+  /** The two in their place for a server at another address, `host`: its portals are its own. */
+  hostsElsewhere: (host: string, defaultHost: string): string =>
+    `Each call names one portal, by its address, in server_url. The CKAN server at ${host} decides which portals it reads. ` +
+    `What the inventory or the guidance says of a list of portals is said of the server at ${defaultHost}, the release's default address.`,
+  otherPlacesElsewhere:
+    'Other places may have a CKAN portal that can be reached by its address, if the CKAN server reads it. This server has no list of CKAN portals, and no search for them.',
   /** After a cut: how to get the rest, for each tool that answers with rows. */
   next: {
     packageSearch: 'For more datasets, page with start and a smaller rows.',
@@ -320,9 +327,11 @@ export const APPROVAL_FORM = {
   runsServer: (host: string): string => `If you accept, the AI's queries go to the Socrata MCP server at ${host}, which sends each one on to the portal it names.`,
   runsPack: (host: string, portal: string): string =>
     `If you accept, the AI's queries go to the Socrata MCP server at ${host}, which sends them on to the portal ${portal}.`,
-  runsCkan: (host: string): string =>
+  /** `isDefault`: the server is the one at the release's default address, whose operator's list is known. */
+  runsCkan: (host: string, isDefault: boolean): string =>
     `If you accept, the AI's queries go to the CKAN MCP server at ${host}. CKAN is software that many governments use for their open data portals. ` +
-    'Each call names its portal, and the server sends the query on to that portal. It reads only the portals its operator lists.',
+    'Each call names its portal, and the server sends the query on to that portal. ' +
+    (isDefault ? 'It reads only the portals its operator lists.' : `The server at ${host} decides which portals it reads.`),
   serverStatement: (kind: ServerKind, host: string, text: string, readOn: string, url: string): string =>
     `The operator of the ${MCP_SERVER_NAME[kind]} at ${host}. Its statement, read ${readOn}, says: ${text} (${url})`,
   choices: (seconds: number): string =>

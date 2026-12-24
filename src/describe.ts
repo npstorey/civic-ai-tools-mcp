@@ -2,6 +2,7 @@
 import type { CivicManifestEntry } from '@typedstandards/civic-typed-router';
 import { addressOf, serverKindOf, type Catalog } from './catalog.js';
 import type { ServerKind } from './servers.js';
+import { DEFAULT_CKAN_SERVER } from './settings.js';
 import { CKAN, DESCRIBE_RESULT } from './words.js';
 
 type Hosting = CivicManifestEntry['hostings'][number];
@@ -55,6 +56,13 @@ function receiversLine(entry: CivicManifestEntry, kind: ServerKind): string {
   return DESCRIBE_RESULT.receivers(hosting.logging.map((p) => receiverLine(entry, p, kind)));
 }
 
+/** Which portals a CKAN call can reach, and that other places may have one: two sentences. The operator's list and what
+ *  the server does with it are known of the server at the release's default address only. */
+export function ckanPortals(catalog: Catalog): readonly [hosts: string, otherPlaces: string] {
+  if (catalog.provenance.ckanServerIsDefault) return [CKAN.hosts, CKAN.otherPlaces];
+  return [CKAN.hostsElsewhere(catalog.ckanServer.host, new URL(DEFAULT_CKAN_SERVER).host), CKAN.otherPlacesElsewhere];
+}
+
 export function describeSource(catalog: Catalog, alias: string): DescribeOutcome {
   const entry = catalog.byAlias.get(alias);
   if (entry === undefined) return { text: `${DESCRIBE_RESULT.unknownAlias}\n\n${catalog.provenanceLine}`, found: false };
@@ -67,7 +75,7 @@ export function describeSource(catalog: Catalog, alias: string): DescribeOutcome
     DESCRIBE_RESULT.freshness(entry.freshness),
     placeLine(entry),
     runsLine(catalog, entry),
-    ...(kind === 'ckan' ? [DESCRIBE_RESULT.portals(CKAN.hosts, CKAN.otherPlaces)] : []),
+    ...(kind === 'ckan' ? [DESCRIBE_RESULT.portals(...ckanPortals(catalog))] : []),
     receiversLine(entry, kind),
     DESCRIBE_RESULT.tools(tools),
     catalog.provenanceLine,

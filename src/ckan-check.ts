@@ -29,7 +29,7 @@ function toolDifferences(tool: string, offered: unknown, schema: unknown): strin
   try {
     readable(offered);
     readable(schema);
-    if (schema.type !== 'object' || Object.hasOwn(schema, 'anyOf') || Object.hasOwn(schema, 'oneOf')) throw new UnreadableSchema();
+    if (schema.type !== 'object' || ['anyOf', 'oneOf', 'enum', 'const'].some((k) => Object.hasOwn(schema, k))) throw new UnreadableSchema();
     const ours = objectParts(offered);
     const theirs = objectParts(schema);
     for (const [argument, type] of Object.entries(ours.properties)) {

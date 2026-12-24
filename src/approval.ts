@@ -224,7 +224,7 @@ export function approvalForm(catalog: Catalog, entry: CivicManifestEntry, approv
   const lines = [
     APPROVAL_FORM.asks(entry.displayName, entry.alias),
     APPROVAL_FORM.whatItIs(firstSentence(entry.description)),
-    kind === 'ckan' ? APPROVAL_FORM.runsCkan(host) : portal === undefined ? APPROVAL_FORM.runsServer(host) : APPROVAL_FORM.runsPack(host, portal),
+    kind === 'ckan' ? APPROVAL_FORM.runsCkan(host, catalog.provenance.ckanServerIsDefault) : portal === undefined ? APPROVAL_FORM.runsServer(host) : APPROVAL_FORM.runsPack(host, portal),
     receivers,
     kind === 'ckan' ? APPROVAL_FORM.choicesCkan(approvals.boundSeconds) : APPROVAL_FORM.choices(approvals.boundSeconds),
   ];

@@ -12,7 +12,7 @@ of it. The inventory lists 100 entries. This server can call 94 of them:
 - the Socrata MCP server, and the 92 portal packs over it, each pack fixed to one Socrata portal (and, for some, one
   dataset in it);
 - the CKAN MCP server. CKAN is software that many governments use for their open data portals; Boston's is one. Each
-  call names the portal it reads, and the server reads only the portals its operator lists.
+  call names the portal it reads. The server at the default address reads only the portals its operator lists.
 
 The inventory's other 6 entries are not callable in this version, and the search does not return them. The servers in the
 civic-ai-tools directory, a separate list that is not part of the inventory, are not reached by this server.
@@ -60,11 +60,13 @@ every project.
   (the default address), which sends it on to the Socrata portal the query names; a portal pack's queries go only to its
   one portal.
 - **After an approval of the CKAN server,** a query goes to the CKAN MCP server at `ckan-mcp.civicaitools.org` (the
-  default address), which sends it on to the CKAN portal the query names. That server reads only the portals its operator
-  lists, and refuses a call that names any other. For dati.gov.it, opendata.swiss and govdata.de, it reads the portal at
-  the address of that portal's API. A portal may redirect a call, at most five times, and only to a portal on the same
-  list. One approval covers every portal on that list, until the app is closed.
-- **Each server is contacted only for its own sources.** An approval of one does not cover the other.
+  default address), which sends it on to the CKAN portal the query names. The server at that address reads only the
+  portals its operator lists, and refuses a call that names any other. For dati.gov.it, opendata.swiss and govdata.de,
+  it reads the portal at the address of that portal's API. A portal may redirect a call, at most five times, and only to
+  a portal on the same list. The CKAN MCP server at another address decides which portals it reads. One approval covers
+  every portal the server reads, until the app is closed.
+- **Each server is contacted only for its own sources,** and only at the address set. This package follows no redirect.
+  An approval of one server does not cover the other.
 - **What each states about logging:** the inventory states no logging facts for either server or for the portals; it
   leaves them to each operator's own statement. This release carries the Socrata MCP server operator's statement
   ([HOSTED.md](https://github.com/npstorey/socrata-mcp-server/blob/393a86dc3f9c7eaeaca567cf675dfa943c3e5eb6/HOSTED.md),
@@ -93,8 +95,10 @@ A setting that is not the release's default is marked in the startup line on std
 ## CKAN portals
 
 - A call names its portal by address. Other places may have a CKAN portal that can be reached by its address, if the
-  operator lists it. This server has no list of CKAN portals, and no search for them.
+  operator lists it. This server has no list of CKAN portals, and no search for them. That holds of the server at the
+  default address; with `--ckan-server`, the server at the address you set decides which portals it reads.
 - The tool that runs SQL takes one SELECT or WITH statement that writes nothing. A call with any other SQL is not sent.
+  A column or table named insert, update, delete, merge or into is written in double quotes.
 - One argument of the CKAN server, `check_source_portal`, is not offered: it makes a call read a second portal. A call
   that carries it is not sent.
 

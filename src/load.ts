@@ -17,7 +17,7 @@ import { approve, serverOf, type ApprovalConnection, type Approvals, type Approv
 import { pinsRefusal, type CallContext } from './call.js';
 import { serverKindOf, type Catalog } from './catalog.js';
 import { ClientError, type ServerClient } from './client.js';
-import { portalOf } from './describe.js';
+import { ckanPortals, portalOf } from './describe.js';
 import { byteSize, logLoad, type LoadOutcomeName } from './log.js';
 import { packFilterOf } from './pack-filter.js';
 import type { ServerKind } from './servers.js';
@@ -107,7 +107,7 @@ function loadedText(ctx: LoadContext, entry: CivicManifestEntry, by: ApprovedBy,
   const prose = [
     LOAD.loaded(entry.alias, entry.displayName, approvedWords(ctx, entry, by)),
     ...(filter === undefined ? [] : [LOAD.portalRule(filter.portal, filter.datasetId)]),
-    ...(ckan ? [CKAN.hosts, CKAN.otherPlaces, CKAN.sqlLimit] : []),
+    ...(ckan ? [...ckanPortals(catalog), CKAN.sqlLimit] : []),
     ...(entry.prompt?.citation === undefined ? [] : [LOAD.citation(entry.prompt.citation)]),
     LOAD.noRecord,
     catalog.provenanceLine,

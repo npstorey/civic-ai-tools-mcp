@@ -11,17 +11,18 @@ date, `## [0.1.0] — 2026-12-21`; `scripts/publish.mjs` checks that form.
 
 - CKAN portals, through the CKAN MCP server (#13). `find_source` returns the inventory's CKAN entry; `load_source` asks
   once for the server, until the app is closed, and says which portals a call can reach. A call names its portal by
-  address, and the server reads only the portals its operator lists.
+  address, and the server at the default address reads only the portals its operator lists.
 - The `--ckan-server <address>` setting, for a CKAN MCP server of a person's own. Requests to the two servers do not mix,
   and the provenance line names both addresses.
 - A check of the CKAN server before any call: its name, its seven tools, and that each takes the arguments this package
   offers. A server that has more passes; one that takes less is refused, and the sentence names the tool and the argument.
-- Two limits on a CKAN call, each refused unsent: the argument `check_source_portal`, which reads a second portal, and SQL
-  that is not one SELECT or WITH statement that writes nothing.
+- Two limits on a CKAN call, each refused unsent: the argument `check_source_portal`, which reads a second portal, and
+  SQL that is not one SELECT or WITH statement, or that holds INSERT, UPDATE, DELETE, MERGE or INTO outside quotes.
 - A long CKAN answer in JSON is cut by whole rows, and a sentence says how many were kept.
 
 ### Changed
 
+- A request goes only to the address set for its server. A redirect is not followed, and has its own sentence.
 - A request's log line ends with the server it went to, and the request total at the end of a run covers both servers.
 - The router moves to `@typedstandards/civic-typed-router` 0.13.2 and the vendored civic inventory to version
   `2026-12-20.1` (hub tag `civic-inventory/2026-12-20.1`), together (#13). The one entry that changed is not callable
