@@ -120,6 +120,7 @@ for (const era of ERAS) {
       assert.ok(!r.text.includes(WITHHELD), 'the withheld argument is named nowhere: not in a schema, a description or the guidance');
       assert.ok(r.text.includes(HOSTS), r.text);
       assert.ok(r.text.includes(OTHER_PLACES), r.text);
+      assert.ok(r.text.includes('ckan_datastore_search_sql takes one SELECT or WITH statement that writes nothing. A call with any other SQL is not sent.'), r.text);
       assert.deepEqual(s.ckan.requests.map((q) => q.rpc), ['initialize', 'notifications/initialized', 'tools/list'], 'no prompt is asked for');
       assert.equal(s.socrata.requests.length, 0, 'nothing sent to the Socrata server');
     } finally {
