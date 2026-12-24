@@ -34,6 +34,8 @@ export interface RawReply {
   readonly cut?: 'before' | 'headers' | 'body';
   /** Further headers. */
   readonly headers?: Readonly<Record<string, string>>;
+  /** Bytes written to the connection in place of an HTTP answer. The connection is then closed, or left open. */
+  readonly bytes?: { readonly text: string; readonly end: boolean };
 }
 
 export interface StubOptions {
@@ -159,6 +161,11 @@ export async function startStub(options: StubOptions = {}): Promise<Stub> {
       if (raw !== undefined) {
         // The cut comes a moment after the last byte, so that the client reads what was sent before it.
         const cut = (): unknown => setTimeout(() => res.destroy(), 20);
+        if (raw.bytes !== undefined) {
+          if (raw.bytes.end) res.socket?.end(raw.bytes.text);
+          else res.socket?.write(raw.bytes.text);
+          return;
+        }
         if (raw.cut === 'before') return void cut();
         if (raw.cut === 'headers') {
           res.socket?.write('HTTP/1.1 200 OK\r\ncontent-ty');

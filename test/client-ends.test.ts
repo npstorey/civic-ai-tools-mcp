@@ -1,6 +1,7 @@
 // The client's sentences, each true of the call it reports on, against a local stub on 127.0.0.1: an error the MCP SDK
 // makes on this machine is not the server's refusal (#11), a call in flight when the connection closes was sent (#12),
-// and a server that answered was reached (#15), whether its answer held a message or was cut short (#17). The sentences are written out here, word for word.
+// and a server that answered was reached (#15), whether its answer held a message or was cut short (#17), or was not HTTP at
+// all (#19). The sentences are written out here, word for word.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
@@ -25,6 +26,11 @@ const UNREACHABLE = 'The Socrata server could not be reached, so the call has no
 const CLOSED_UNSENT = 'This server is ending its connection to the Socrata server, so the call was not sent.';
 const CLOSED_IN_FLIGHT =
   'This server ended its connection to the Socrata server while the call was in flight: the call was sent, no answer came back, and it was not sent again.';
+
+const ANSWER_NOT_HTTP =
+  'The Socrata server\'s address answered, but not with a valid HTTP response, so the call has no result: the call was sent, whether it ran is not known, and it was not sent again.';
+const CONTACT_NOT_HTTP =
+  'The Socrata server\'s address answered while this client was opening the connection, but not with a valid HTTP response, so the call was not sent.';
 
 async function withClient(
   options: StubOptions,
@@ -345,6 +351,44 @@ test('#17: calls side by side each end by their own answer', async () => {
     assert.deepEqual(ends.sort(), [ANSWER_EMPTY, ANSWER_EMPTY, 'result', 'result'].sort());
   }, { timeLimitMs: LIMIT_MS });
 });
+
+/** Replies that are not valid HTTP. */
+const NOT_HTTP: ReadonlyArray<readonly [string, NonNullable<RawReply['bytes']>]> = [
+  ['plain text, then a close', { text: 'none\n', end: true }],
+  ['plain text, with the connection left open', { text: 'none\n', end: false }],
+  ["another protocol's first line", { text: '220 example.org ESMTP\r\n', end: false }],
+  ['an HTTP status line and an invalid header', { text: 'HTTP/1.1 200 OK\r\nbad header line\r\n\r\n', end: false }],
+];
+
+for (const [what, bytes] of NOT_HTTP) {
+  const raw: RawReply = { body: () => '', bytes };
+  test(`#19: a call answered with ${what} says that something answered, and that the call was sent, once`, async () => {
+    for (const rpc of ['tools/call', 'prompts/get'] as const) {
+      await withClient({ raw: { [rpc]: raw } }, async (client, stub) => {
+        await client.firstContact();
+        const started = performance.now();
+        const err = await failureOf(rpc === 'tools/call' ? client.callTool('get_data', {}) : client.getPrompt('skill-guidance', {}));
+        assert.equal(err.sentence, ANSWER_NOT_HTTP, rpc);
+        assert.equal(String(err.failure), 'not-http', rpc);
+        assert.ok(performance.now() - started < LIMIT_MS, `${rpc}: ended by the reply, not by a timeout`);
+        assert.equal(stub.count(rpc), 1, `${rpc}: sent once`);
+      }, { timeLimitMs: LIMIT_MS });
+    }
+  });
+
+  test(`#19: a handshake or a tool list answered with ${what} says that something answered, and that the call was not sent`, async () => {
+    for (const rpc of ['initialize', 'tools/list']) {
+      await withClient({ raw: { [rpc]: raw } }, async (client, stub) => {
+        for (const start of [() => client.firstContact(), () => client.callTool('get_data', {})]) {
+          const err = await failureOf(start());
+          assert.equal(err.sentence, CONTACT_NOT_HTTP, rpc);
+          assert.equal(String(err.failure), 'not-http', rpc);
+        }
+        assert.equal(stub.count('tools/call'), 0, `${rpc}: the call was not sent`);
+      }, { timeLimitMs: LIMIT_MS });
+    }
+  });
+}
 
 test('#17: a server that cannot be reached keeps its sentence: a refused connection, a name that does not resolve, a failed TLS handshake', async () => {
   // Accepts a connection and ends it at the first bytes, which over https are the TLS handshake's.
