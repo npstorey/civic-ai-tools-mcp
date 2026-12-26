@@ -36,7 +36,7 @@
 // Last, it installs the published package (under --dry-run, the local pack) in a clean temporary directory and runs
 // it there with an empty environment but PATH, and HOME set to that directory: an MCP `initialize` and `tools/list`
 // over stdio, checking exactly the four tools and a startup line with no mark. Startup sends no request to any
-// Socrata server.
+// server.
 //
 // It reads no .npmrc, token or credential from the environment and prints none: npm handles its own login.
 // Exit codes: 0 done, 1 stopped at a check, 2 sent and not yet visible.

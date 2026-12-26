@@ -7,7 +7,8 @@ import { CKAN } from './words.js';
 /** The argument this package leaves out: with it, `ckan_list_resources` asks another portal than the one the call names. */
 export const WITHHELD_ARGUMENT = 'check_source_portal';
 
-/** The tool whose `sql` is held to one statement that writes nothing (src/ckan-sql.ts). */
+/** The tool whose `sql` is held to one SELECT or WITH statement, with no INSERT, UPDATE, DELETE, MERGE or
+ *  INTO outside quotes (src/ckan-sql.ts). */
 const SQL_TOOL = 'ckan_datastore_search_sql';
 
 /** Where a tool's JSON answer holds its rows (server version 0.4.146). Status has none. */

@@ -7,8 +7,12 @@ date, `## [0.1.0] — 2026-12-21`; `scripts/publish.mjs` checks that form.
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-26
+
 ### Added
 
+- The hosted CKAN server's operator's statement, on the approval form for the default address: what the server logs, the
+  page and the date it was read (#13).
 - CKAN portals, through the CKAN MCP server (#13). `find_source` returns the inventory's CKAN entry; `load_source` asks
   once for the server, until the app is closed, and says which portals a call can reach. A call names its portal by
   address, and the server at the default address reads only the portals its operator lists.

@@ -1,14 +1,14 @@
-// The hosted server's operator statement, carried in this release: its host, its commit-pinned page, the date it was
-// read, and a verbatim passage on what the server keeps and never keeps. The approval form for the default server
-// shows it in both eras (golden files); a form for a server set with --server does not. The README and
+// The operator statements of the two hosted servers, carried in this release: each with its host, its commit-pinned
+// page, the date it was read, and a verbatim passage on what the server logs. The approval form for a default server
+// shows its own in both eras (golden files); a form for a server set with --server or --ckan-server does not. The README and
 // docs/privacy.md name it with its date, and docs/privacy.md says where the files it names are.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createCatalog } from '../dist/catalog.js';
 import { createRuntime } from '../dist/server.js';
-import { DEFAULT_SERVER } from '../dist/settings.js';
-import { HOSTED_STATEMENT } from '../dist/statement.js';
+import { DEFAULT_CKAN_SERVER, DEFAULT_SERVER } from '../dist/settings.js';
+import { HOSTED_CKAN_STATEMENT, HOSTED_STATEMENT } from '../dist/statement.js';
 import { APPROVAL_FORM } from '../dist/words.js';
 import { at } from './root.js';
 import { connect, ERAS } from './mcp.js';
@@ -20,32 +20,41 @@ const PAGE = 'https://github.com/npstorey/socrata-mcp-server/blob/393a86dc3f9c7e
 const READ_ON = '2026-12-21';
 /** The opening sentence of the page's "What it logs" section, verbatim. */
 const PASSAGE = "The server writes one log line for each step of a request, and each line records the request's shape, never its text.";
+/** The CKAN server's operator's page, the same way, and from its "What it logs" section: the list of what is never
+ *  logged, its last two items left out where the mark stands, and the sentence after the list. */
+const CKAN_PAGE = 'https://github.com/npstorey/ckan-mcp-server/blob/9d488e5a4ede2b19a8f8cd6622b4627194647dea/HOSTED.md';
+const CKAN_READ_ON = '2026-12-26';
+const CKAN_PASSAGE =
+  "Never logged by the server: your question, query, search phrase or any other argument; which tool or portal you called; a portal's answer or its error text; your client's name, or any request header; your network address […]. The hosting provider and its network edge keep their own request logs, under their own policies, and those can include addresses.";
 const REPOSITORY = 'https://github.com/npstorey/civic-ai-tools-mcp';
 
 test('the statement: the default server\'s host, the commit-pinned page, the date read, the verbatim passage', () => {
   assert.ok(HOSTED_STATEMENT !== undefined, 'this release carries the statement');
   assert.deepEqual(HOSTED_STATEMENT, { host: new URL(DEFAULT_SERVER).host, text: PASSAGE, url: PAGE, readOn: READ_ON });
   assert.equal(HOSTED_STATEMENT.host, 'socrata-mcp.civicaitools.org');
+  assert.deepEqual(HOSTED_CKAN_STATEMENT, { host: new URL(DEFAULT_CKAN_SERVER).host, text: CKAN_PASSAGE, url: CKAN_PAGE, readOn: CKAN_READ_ON });
 });
 
 const FORMS = [
-  ['form-socrata.txt', 'socrata'],
-  ['form-data-cityofnewyork-us.txt', 'data_cityofnewyork_us'],
+  ['form-socrata.txt', 'socrata', 'socrata', HOSTED_STATEMENT],
+  ['form-data-cityofnewyork-us.txt', 'data_cityofnewyork_us', 'socrata', HOSTED_STATEMENT],
+  ['form-ckan.txt', 'ckan', 'ckan', HOSTED_CKAN_STATEMENT],
 ] as const;
 
-for (const [golden, alias] of FORMS) {
+for (const [golden, alias, kind, statement] of FORMS) {
   for (const era of ERAS) {
     test(`the statement (${era}): the form for ${alias} on the default server shows it, and equals ${golden}`, async () => {
-      assert.ok(HOSTED_STATEMENT !== undefined);
+      assert.ok(statement !== undefined);
       const catalog = createCatalog({});
       // The form is shown before anything is sent; a decline sends nothing.
       const never = async (): Promise<never> => assert.fail('nothing is sent');
-      const runtime = createRuntime(catalog, { client: { firstContact: never, callTool: never, getPrompt: never } });
+      const client = { firstContact: never, callTool: never, getPrompt: never };
+      const runtime = createRuntime(catalog, { client, ckanClient: client });
       const c = await connect(runtime, { era, answer: () => ({ action: 'decline' }) });
       try {
         await c.call('load_source', { alias });
         const message = c.forms[0]?.message ?? '';
-        assert.ok(message.includes(APPROVAL_FORM.serverStatement('socrata', HOSTED_STATEMENT.host, PASSAGE, READ_ON, PAGE)), message);
+        assert.ok(message.includes(APPROVAL_FORM.serverStatement(kind, statement.host, statement.text, statement.readOn, statement.url)), message);
         assertGolden(golden, `${message}\n`);
       } finally {
         await c.close();
@@ -84,7 +93,10 @@ test('the statement: the README and docs/privacy.md say this release carries it,
     const text = readFileSync(at(file), 'utf8').replace(/\s+/g, ' ');
     assert.ok(text.includes(PAGE), `${file} links the page`);
     assert.ok(text.includes(READ_ON), `${file} names the date read`);
-    assert.match(text, /This release carries the Socrata MCP server operator's statement/, file);
+    assert.ok(text.includes(CKAN_PAGE), `${file} links the CKAN server's page`);
+    assert.ok(text.includes(`read ${CKAN_READ_ON}`), `${file} names the date it was read`);
+    assert.match(text, /This release carries both operators' statements/, file);
+    assert.doesNotMatch(text, /carries no statement/, file);
     assert.doesNotMatch(text, /does not yet carry/, file);
   }
 });

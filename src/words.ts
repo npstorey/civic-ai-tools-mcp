@@ -272,7 +272,7 @@ export const CKAN = {
   serverCutRows: (kept: number, total: number, rows: { readonly unit: string; readonly next: string }): string =>
     `The CKAN server cut this answer to its first ${kept} of ${total} ${rows.unit}, to stay within its own limit. ${rows.next}`,
   serverCut: (rows: { readonly next: string }): string => `The CKAN server cut this answer to stay within its own limit, so it is not complete. ${rows.next}`,
-  sqlLimit: 'ckan_datastore_search_sql takes one SELECT or WITH statement that writes nothing. A call with any other SQL is not sent. Write a column or table named insert, update, delete, merge or into in double quotes.',
+  sqlLimit: 'ckan_datastore_search_sql takes one SELECT or WITH statement, with no INSERT, UPDATE, DELETE, MERGE or INTO outside quotes. A call with any other SQL is not sent. Write a column or table named insert, update, delete, merge or into in double quotes.',
   sqlRefused: {
     'not-one':
       'The "sql" of this call is not one statement that begins with SELECT or WITH, so the call was not sent. Send one such statement, and no other after it.',

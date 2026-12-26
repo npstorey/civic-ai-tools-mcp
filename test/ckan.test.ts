@@ -149,7 +149,7 @@ for (const era of ERAS) {
       assert.ok(r.text.includes(hostsAt(new URL(s.ckan.url).host)), r.text);
       assert.ok(r.text.includes(OTHER_PLACES_ELSEWHERE), r.text);
       assert.doesNotMatch(r.text, DEFAULT_ONLY);
-      assert.ok(r.text.includes('ckan_datastore_search_sql takes one SELECT or WITH statement that writes nothing. A call with any other SQL is not sent. Write a column or table named insert, update, delete, merge or into in double quotes.'), r.text);
+      assert.ok(r.text.includes('ckan_datastore_search_sql takes one SELECT or WITH statement, with no INSERT, UPDATE, DELETE, MERGE or INTO outside quotes. A call with any other SQL is not sent. Write a column or table named insert, update, delete, merge or into in double quotes.'), r.text);
       assert.deepEqual(s.ckan.requests.map((q) => q.rpc), ['initialize', 'notifications/initialized', 'tools/list'], 'no prompt is asked for');
       assert.equal(s.socrata.requests.length, 0, 'nothing sent to the Socrata server');
     } finally {
@@ -183,7 +183,7 @@ for (const era of ERAS) {
       assert.deepEqual(form.requestedSchema.properties, {});
       assert.match(form.message, /Each call names its portal/);
       assert.ok(form.message.includes(SCOPE), form.message);
-      assert.doesNotMatch(form.message, /Its statement, read|Socrata MCP server/);
+      assert.doesNotMatch(form.message, /Socrata MCP server/);
       assertGolden('form-ckan.txt', `${form.message}\n`);
     } finally {
       await c.close();

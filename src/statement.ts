@@ -23,9 +23,16 @@ export const HOSTED_STATEMENT: OperatorStatement | undefined = {
   readOn: '2026-12-21',
 };
 
-/** The hosted CKAN server's statement: none is carried in this release, so the form names the host and what the inventory
- *  states. Setting this one constant puts a statement on the form. */
-export const HOSTED_CKAN_STATEMENT: OperatorStatement | undefined = undefined;
+/** The hosted CKAN server's statement: its operator's page, the same way. The words are from its "What it logs" section:
+ *  the list of what is never logged, its last two items left out where the mark stands, and the sentence after the list. */
+export const HOSTED_CKAN_STATEMENT: OperatorStatement | undefined = {
+  host: 'ckan-mcp.civicaitools.org',
+  text:
+    "Never logged by the server: your question, query, search phrase or any other argument; which tool or portal you called; a portal's answer or its error text; your client's name, or any request header; your network address […]. " +
+    'The hosting provider and its network edge keep their own request logs, under their own policies, and those can include addresses.',
+  url: 'https://github.com/npstorey/ckan-mcp-server/blob/9d488e5a4ede2b19a8f8cd6622b4627194647dea/HOSTED.md',
+  readOn: '2026-12-26',
+};
 
 /** The statement for the server at `host`, when one is carried for that host. */
 export function statementFor(host: string, statement: OperatorStatement | undefined): OperatorStatement | undefined {
