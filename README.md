@@ -68,11 +68,12 @@ every project.
 - **Each server is contacted only for its own sources,** and only at the address set. This package follows no redirect.
   An approval of one server does not cover the other.
 - **What each states about logging:** the inventory states no logging facts for either server or for the portals; it
-  leaves them to each operator's own statement. This release carries the Socrata MCP server operator's statement
-  ([HOSTED.md](https://github.com/npstorey/socrata-mcp-server/blob/393a86dc3f9c7eaeaca567cf675dfa943c3e5eb6/HOSTED.md),
-  read 2026-12-21): for the default address, the approval form quotes its sentence on what the server logs, with the
-  date it was read and the page. For a server set with `--server`, the form does not. This release carries no statement
-  for the CKAN MCP server; its form names the host and says what the inventory states.
+  leaves them to each operator's own statement. This release carries both operators' statements: the Socrata MCP
+  server's ([HOSTED.md](https://github.com/npstorey/socrata-mcp-server/blob/393a86dc3f9c7eaeaca567cf675dfa943c3e5eb6/HOSTED.md),
+  read 2026-12-21) and the CKAN MCP server's
+  ([HOSTED.md](https://github.com/npstorey/ckan-mcp-server/blob/9d488e5a4ede2b19a8f8cd6622b4627194647dea/HOSTED.md),
+  read 2026-12-26). For a default address, the approval form quotes what the page says of the server's logs, with the date
+  it was read and the page. For a server set with `--server` or `--ckan-server`, the form does not.
 - **What leaves your machine, and what the logs hold:** see [docs/privacy.md](docs/privacy.md). In short: the requests
   name this package and its version, no credential is read, the server writes no file, and its logs on stderr hold
   names, sizes and counts, never a question's text, an argument's value or a result's rows.
@@ -97,7 +98,8 @@ A setting that is not the release's default is marked in the startup line on std
 - A call names its portal by address. Other places may have a CKAN portal that can be reached by its address, if the
   operator lists it. This server has no list of CKAN portals, and no search for them. That holds of the server at the
   default address; with `--ckan-server`, the server at the address you set decides which portals it reads.
-- The tool that runs SQL takes one SELECT or WITH statement that writes nothing. A call with any other SQL is not sent.
+- The tool that runs SQL takes one SELECT or WITH statement, with no INSERT, UPDATE, DELETE, MERGE or INTO outside
+  quotes. A call with any other SQL is not sent.
   A column or table named insert, update, delete, merge or into is written in double quotes.
 - One argument of the CKAN server, `check_source_portal`, is not offered: it makes a call read a second portal. A call
   that carries it is not sent.

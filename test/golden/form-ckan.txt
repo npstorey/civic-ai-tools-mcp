@@ -2,7 +2,7 @@ The AI asks to use CKAN MCP Server (alias ckan). Nothing has been sent to it yet
 What it is: A server for CKAN open data portals, run from a pinned copy of the open-source ckan-mcp-server.
 If you accept, the AI's queries go to the CKAN MCP server at ckan-mcp.civicaitools.org. CKAN is software that many governments use for their open data portals. Each call names its portal, and the server sends the query on to that portal. It reads only the portals its operator lists.
 Who receives a call's arguments, in the order the data flows:
-- The operator of the CKAN MCP server. The inventory states no logging facts for it; it leaves them to that operator's own statement.
+- The operator of the CKAN MCP server at ckan-mcp.civicaitools.org. Its statement, read 2026-12-26, says: Never logged by the server: your question, query, search phrase or any other argument; which tool or portal you called; a portal's answer or its error text; your client's name, or any request header; your network address […]. The hosting provider and its network edge keep their own request logs, under their own policies, and those can include addresses. (https://github.com/npstorey/ckan-mcp-server/blob/9d488e5a4ede2b19a8f8cd6622b4627194647dea/HOSTED.md)
 - The operator of the portal each query names. The inventory states no logging facts for it; it leaves them to that operator's own statement.
 Accept allows this source, for every portal it reads, until the app is closed (in Claude Code, until it exits). Decline allows nothing. If no answer arrives within 60 seconds, nothing is allowed.
 

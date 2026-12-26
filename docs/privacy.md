@@ -33,10 +33,11 @@ What holds for both:
   other file in `src/` makes a request or imports a network module.
 - What the inventory states about each receiver's logging is shown by `describe_source` and on the approval form
   (`src/describe.ts`, `src/approval.ts`). For both servers and the portals, the inventory states no logging facts
-  and leaves them to each operator's own statement. This release carries the Socrata MCP server operator's statement
-  ([HOSTED.md](https://github.com/npstorey/socrata-mcp-server/blob/393a86dc3f9c7eaeaca567cf675dfa943c3e5eb6/HOSTED.md), read 2026-12-21) in `src/statement.ts`. For the default address, the form quotes its sentence
-  on what the server logs, with the date it was read and the page; for a server set with `--server`, it does not. The
-  release carries no statement for the CKAN MCP server: the form names its host and what the inventory states.
+  and leaves them to each operator's own statement. This release carries both operators' statements in
+  `src/statement.ts`: the Socrata MCP server's ([HOSTED.md](https://github.com/npstorey/socrata-mcp-server/blob/393a86dc3f9c7eaeaca567cf675dfa943c3e5eb6/HOSTED.md), read 2026-12-21)
+  and the CKAN MCP server's ([HOSTED.md](https://github.com/npstorey/ckan-mcp-server/blob/9d488e5a4ede2b19a8f8cd6622b4627194647dea/HOSTED.md), read 2026-12-26).
+  For a default address, the form quotes what the page says of the server's logs, with the date it was read and the
+  page; for a server set with `--server` or `--ckan-server`, it does not.
 
 ## When a request is sent
 
