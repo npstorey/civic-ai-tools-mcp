@@ -7,6 +7,8 @@ date, `## [0.1.0] — 2026-12-21`; `scripts/publish.mjs` checks that form.
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-26
+
 ### Added
 
 - The hosted CKAN server's operator's statement, on the approval form for the default address: what the server logs, the
