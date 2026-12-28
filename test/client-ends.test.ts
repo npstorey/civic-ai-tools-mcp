@@ -1,7 +1,7 @@
 // The client's sentences, each true of the call it reports on, against a local stub on 127.0.0.1: an error the MCP SDK
 // makes on this machine is not the server's refusal (#11), a call in flight when the connection closes was sent (#12),
-// and a server that answered was reached (#15), whether its answer held a message or was cut short (#17), or was not HTTP at
-// all (#19). The sentences are written out here, word for word.
+// and a server that answered was reached (#15), whether its answer held a message or was cut short (#17), was not HTTP at
+// all (#19), or had headers too large for this machine to read (#25). The sentences are written out here, word for word.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
@@ -388,6 +388,41 @@ for (const [what, bytes] of NOT_HTTP) {
         }
         assert.equal(stub.count('tools/call'), 0, `${rpc}: the call was not sent`);
       }, { timeLimitMs: LIMIT_MS });
+    }
+  });
+}
+
+/** Answers whose headers are larger than `fetch` reads. */
+const LARGE_HEADERS: readonly RawReply[] = [20, 64].map((kb) => ({ headers: { 'x-large': 'a'.repeat(kb * 1024) }, body: answer({ content: [], messages: [] }) }));
+
+test('#25: a call answered with headers that are too large was answered, and its sentence says so', async () => {
+  for (const raw of LARGE_HEADERS) {
+    for (const rpc of ['tools/call', 'prompts/get'] as const) {
+      await withClient({ raw: { [rpc]: raw } }, async (client, stub) => {
+        const err = await failureOf(rpc === 'tools/call' ? client.callTool('get_data', {}) : client.getPrompt('skill-guidance', {}));
+        assert.equal(err.sentence, ANSWER_REJECTED, rpc);
+        assert.equal(err.failure, 'local', rpc);
+        assert.equal(stub.count(rpc), 1, `${rpc}: sent once`);
+      });
+    }
+  }
+});
+
+for (const [what, rpc] of [
+  ['handshake', 'initialize'],
+  ['tool list', 'tools/list'],
+] as const) {
+  test(`#25: a ${what} answered with headers that are too large says that the server answered, and that the call was not sent`, async () => {
+    for (const raw of LARGE_HEADERS) {
+      await withClient({ raw: { [rpc]: raw } }, async (client, stub) => {
+        for (const [n, start] of [() => client.firstContact(), () => client.callTool('get_data', {})].entries()) {
+          const err = await failureOf(start());
+          assert.equal(err.sentence, CONTACT_REJECTED);
+          assert.equal(err.failure, 'local');
+          assert.equal(stub.count(rpc), n + 1, 'sent once for each start');
+        }
+        assert.equal(stub.count('tools/call'), 0, 'the call was not sent');
+      });
     }
   });
 }
