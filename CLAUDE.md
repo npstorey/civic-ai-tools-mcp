@@ -53,6 +53,10 @@ The workflow reads no secret: never add a `secrets.` reference. Run `npm ci` bef
   replaces both files, the stated hash in `test/inventory.test.ts`, `test/provenance.test.ts` and
   `test/provenance-matrix.test.ts`, the golden files under `test/golden/`, and the counts in `README.md`, which are
   written as text and held to the derived ones by `test/readme.test.ts`. Never edit the file by hand.
+- **The list of CKAN portals is generated, from two stated commits.** `scripts/ckan-portals.mjs` writes
+  `portals/ckan-portals.json` and its `.sha256` sidecar from the website's portal list and the CKAN operator's list of
+  hosts; its `--check` compares them with the commits the file states. Every release refreshes the list with the script,
+  and with it the golden files and the count and date in `README.md` and the tests. Never edit the file by hand.
 - **Network code lives only in `src/client.ts`.** It alone imports the MCP client package
   (`@modelcontextprotocol/client`) and makes requests, with one client for each of the two configured servers, Socrata's
   and CKAN's, and each contacted only for its own sources; the rest of `src/` imports the MCP server package and no

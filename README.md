@@ -20,7 +20,7 @@ civic-ai-tools directory, a separate list that is not part of the inventory, are
 Four tools, always the same four:
 
 - `find_source`: searches the inventory's callable entries and returns up to ten, each with its alias and one line.
-  Contacts no source.
+  Also searches the carried list of CKAN portals and returns up to five, each with its address. Contacts no source.
 - `describe_source`: an entry's facts from the inventory: what it covers, where it runs, who receives a call's
   arguments and what each states about logging. Contacts no source.
 - `load_source`: asks you first, then loads the source: its guidance and its tools' schemas.
@@ -95,9 +95,13 @@ A setting that is not the release's default is marked in the startup line on std
 
 ## CKAN portals
 
-- A call names its portal by address. Other places may have a CKAN portal that can be reached by its address, if the
-  operator lists it. This server has no list of CKAN portals, and no search for them. That holds of the server at the
-  default address; with `--ckan-server`, the server at the address you set decides which portals it reads.
+- A call names its portal by address. `find_source` finds the address: it searches a list of 1,821 CKAN portals that
+  this package carries, dated 2026-10-12, and sends nothing. Every portal on it was on the list of the CKAN server's
+  operator when this release was made. A listed portal may not answer. With `--ckan-server`, the server at the address
+  you set decides which portals it reads.
+- The list comes from the civic-ai-tools website's portal directory, which is built from two public registries:
+  datenoio/dataportals-registry (MIT licence; its notice is in this package) and dataportals.org (Open Data Commons
+  Public Domain Dedication and License).
 - The tool that runs SQL takes one SELECT or WITH statement, with no INSERT, UPDATE, DELETE, MERGE or INTO outside
   quotes. A call with any other SQL is not sent.
   A column or table named insert, update, delete, merge or into is written in double quotes.

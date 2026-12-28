@@ -7,8 +7,16 @@ date, `## [0.1.0] — 2026-12-21`; `scripts/publish.mjs` checks that form.
 
 ## [Unreleased]
 
+### Added
+
+- `find_source` also searches a list of CKAN portals that this package carries, by name, owner and place, and returns up
+  to five, each with its address (#24). The search runs on this machine and sends nothing. The list holds the portals of
+  the civic-ai-tools website's list that the CKAN server's operator allows, and states its date and its sources.
+
 ### Changed
 
+- The answer to loading the CKAN source, and its description, say how to find a place's portal. They said that this
+  server has no list of CKAN portals (#24).
 - The router moves to `@typedstandards/civic-typed-router` 0.14.0 (#24). The vendored civic inventory stays at version
   `2026-12-20.1`. What a person reads is the same, apart from the router's version in the provenance line.
 
