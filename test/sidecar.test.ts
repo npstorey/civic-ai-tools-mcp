@@ -17,10 +17,10 @@ interface Run {
   readonly stderr: string;
 }
 
-/** A copy of the package as it ships (dist/, package.json, the inventory and its sidecar), its dependencies linked. */
+/** A copy of the package as it ships (dist/, package.json, the inventory and the portal list with their sidecars), its dependencies linked. */
 function copyPackage(): string {
   const dir = mkdtempSync(path.join(tmpdir(), 'civic-ai-tools-mcp-pkg-'));
-  for (const part of ['dist', 'package.json', 'inventory']) cpSync(at(part), path.join(dir, part), { recursive: true });
+  for (const part of ['dist', 'package.json', 'inventory', 'portals']) cpSync(at(part), path.join(dir, part), { recursive: true });
   symlinkSync(at('node_modules'), path.join(dir, 'node_modules'));
   return dir;
 }

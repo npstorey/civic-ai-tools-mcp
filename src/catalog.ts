@@ -1,8 +1,10 @@
 // What the tools stand on for the life of the process: the loaded inventory, the callable entries by alias,
-// the derived counts, the router build, the two servers' addresses, and the run's provenance line.
+// the derived counts, the carried list of CKAN portals, the router build, the two servers' addresses, and the run's
+// provenance line.
 import { readFileSync } from 'node:fs';
 import type { CivicManifestEntry, McpRegistryEnv } from '@typedstandards/civic-typed-router';
 import { checkSidecar, INVENTORY_PATH, loadInventory, type LoadedInventory } from './inventory.js';
+import { loadPortals, type PortalList } from './portals.js';
 import { pinnedRouter, type RouterBuild, type RouterModule } from './router.js';
 import type { ServerKind } from './servers.js';
 import { DEFAULT_CKAN_SERVER, DEFAULT_SERVER, type Settings } from './settings.js';
@@ -58,6 +60,8 @@ export interface Catalog {
    *  entry. The process's environment is not read. */
   readonly configured: McpRegistryEnv;
   readonly counts: InventoryCounts;
+  /** The carried list of CKAN portals. */
+  readonly portals: PortalList;
   readonly provenance: ProvenanceFacts;
   /** `provenanceLine(provenance)`: the startup line, every describe_source and load_source result and the approval form
    *  carry it. */
@@ -108,6 +112,7 @@ export function createCatalog(settings: Settings, build: RouterBuild = pinnedRou
     callableIds: loaded.callable.map((e) => e.sourceId),
     configured: build.module.readMcpEnv({ CKAN_MCP_URL: ckanServer.href }),
     counts: { callable: loaded.callableCount, packs, notReached: loaded.manifest.length - loaded.callableCount },
+    portals: loadPortals(),
     provenance,
     provenanceLine: provenanceLine(provenance),
   };
