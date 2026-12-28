@@ -5,11 +5,23 @@
 // owner, country and host, after leaving out common words and words for kinds of records; a word such as "New", "San" or
 // "West" counts only joined to the word after it. The portals that match the most words are returned: those with a match
 // outside the country first, then in the file's order, which puts the portals with the most datasets first.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { oneLine } from './inventory.js';
+import { SETTINGS } from './words.js';
 
 /** The list this package carries, beside `dist/`. */
 export const PORTALS_PATH: string = fileURLToPath(new URL('../portals/ckan-portals.json', import.meta.url));
+
+/** The sidecar as the package names it, for the refusal's words. */
+const SIDECAR_NAME = 'portals/ckan-portals.json.sha256';
+
+/** A carried list that cannot be read, is not a list of portals, or is not the one its sidecar states. Its message is the
+ *  whole line that the refusal to start prints. */
+export class PortalListError extends Error {
+  override readonly name = 'PortalListError';
+}
 
 /** How many portals a search returns at most. */
 export const PORTAL_TOP = 5;
@@ -152,13 +164,58 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const isPortal = (value: unknown): value is Portal =>
   isRecord(value) && ['name', 'address', 'country', 'level', 'owner'].every((field) => typeof value[field] === 'string');
 
-/** Reads the list; throws when the file is not one. */
-export function loadPortals(path: string = PORTALS_PATH): PortalList {
-  const value: unknown = JSON.parse(readFileSync(path, 'utf8'));
+/** A date written YYYY-MM-DD that the calendar has. */
+const isDate = (value: unknown): value is string => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const time = Date.parse(value);
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
+};
+
+/** An http or https address that a URL parser reads, with no query, fragment, user name or bracket. */
+const isAddress = (value: string): boolean => /^https?:\/\/[A-Za-z0-9._~:/%-]+$/.test(value) && URL.canParse(value);
+
+function parsePortals(text: string): PortalList {
+  const value: unknown = JSON.parse(text);
   if (!isRecord(value) || typeof value.date !== 'string' || !Array.isArray(value.portals) || !value.portals.every(isPortal)) {
     throw new Error('not a list of CKAN portals: expected a date and portals');
   }
+  if (!isDate(value.date)) throw new Error('its date is not a date written YYYY-MM-DD');
+  const wrong = value.portals.findIndex((portal) => !isAddress(portal.address));
+  if (wrong !== -1) throw new Error(`the address of portal ${wrong + 1} is not a plain http or https address`);
   return { date: value.date, portals: value.portals };
+}
+
+/** An error's message on one line: a parser's quotes the text it stopped at. */
+const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err)).replace(/\s+/g, ' ');
+
+/** Checks the list's bytes against the sidecar beside it, which states their sha256. */
+function checkPortalSidecar(bytes: Uint8Array, sidecar: string): void {
+  let stated: string;
+  try {
+    stated = readFileSync(sidecar, 'utf8').trim();
+  } catch (err) {
+    const code = typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : 'unknown error';
+    throw new PortalListError(SETTINGS.portalSidecarUnreadable(SIDECAR_NAME, code));
+  }
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  if (stated !== hash) throw new PortalListError(SETTINGS.portalSidecarMismatch(SIDECAR_NAME, hash, oneLine(stated)));
+}
+
+/** Reads the list and checks it once, against its sidecar, its date and each address, so that a search never meets a bad
+ *  one; throws a `PortalListError` with the refusal's one line. */
+export function loadPortals(path: string = PORTALS_PATH): PortalList {
+  let bytes: Buffer;
+  try {
+    bytes = readFileSync(path);
+  } catch (err) {
+    throw new PortalListError(SETTINGS.portalsFailed(messageOf(err)));
+  }
+  checkPortalSidecar(bytes, `${path}.sha256`);
+  try {
+    return parsePortals(bytes.toString('utf8'));
+  } catch (err) {
+    throw new PortalListError(SETTINGS.portalsFailed(messageOf(err)));
+  }
 }
 
 /** The portals that match the most words of `query`, best first: at most `top`, and how many matched. */

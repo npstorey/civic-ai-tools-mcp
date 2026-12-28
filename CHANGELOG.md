@@ -13,6 +13,11 @@ date, `## [0.1.0] — 2026-12-21`; `scripts/publish.mjs` checks that form.
   to five, each with its address (#24). The search runs on this machine and sends nothing. The list is made from the
   portals of the civic-ai-tools website's list that the CKAN server's operator allows, and states its date and its
   sources; `portals/ATTRIBUTION.txt` credits the data it comes from.
+- The check at startup of that list: its hash must be the one its `.sha256` sidecar states, and its date and addresses
+  must be readable, or the server does not start (#24).
+
+### Changed
+
 - The answer to loading the CKAN source, and its description, say how to find a place's portal. They said that this
   server has no list of CKAN portals (#24).
 - The router moves to `@typedstandards/civic-typed-router` 0.14.0 (#24). The vendored civic inventory stays at version

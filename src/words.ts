@@ -163,6 +163,12 @@ export const SETTINGS = {
     `The inventory file this package carries does not match its sidecar ${sidecar}: its canonical hash is ${computed}, and the sidecar states ${stated === '' ? 'nothing' : stated}. The server did not start, and sent nothing.`,
   sidecarUnreadable: (sidecar: string, reason: string): string =>
     `The sidecar ${sidecar} of the inventory file this package carries could not be read (${reason}). The server did not start, and sent nothing.`,
+  portalsFailed: (reason: string): string => `The list of CKAN portals this package carries could not be loaded: ${reason}`,
+  /** The carried list of CKAN portals, refused at startup when its sha256 is not the one its sidecar states. */
+  portalSidecarMismatch: (sidecar: string, computed: string, stated: string): string =>
+    `The list of CKAN portals this package carries does not match its sidecar ${sidecar}: its hash is ${computed}, and the sidecar states ${stated === '' ? 'nothing' : stated}. The server did not start, and sent nothing.`,
+  portalSidecarUnreadable: (sidecar: string, reason: string): string =>
+    `The sidecar ${sidecar} of the list of CKAN portals this package carries could not be read (${reason}). The server did not start, and sent nothing.`,
   routerFailed: (reason: string): string => `The router build set with --router could not be loaded: ${reason}`,
   serverNotAddress: (flag: string): string => `The setting ${flag} needs a full address, such as https://example.org/mcp.`,
   serverScheme: (flag: string): string => `The setting ${flag} needs an https address; an http address is accepted only for this machine (localhost).`,
