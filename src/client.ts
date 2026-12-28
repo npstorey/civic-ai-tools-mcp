@@ -21,7 +21,7 @@
 //   message from the server, noted on the call it answers. An error with no such message gets its own sentence.
 // - "Could not be reached" is not said of a server whose answer the SDK read and could not use: a result that does not
 //   match its method, a JSON body that is not a JSON-RPC message, or another content type. The sentence says that the
-//   server answered.
+//   server answered. An answer whose headers are too large for `fetch` to read gets the same sentence.
 // - Nor is it said of a server whose answer ended with no message for the request, or whose connection ended before the
 //   answer was complete. Each has its own sentence, and the call ends when the answer does: nothing more can arrive on it,
 //   and this client opens no other stream.
@@ -157,7 +157,7 @@ class MadeLocally extends Error {
   override readonly name = 'MadeLocally';
 }
 
-/** The server answered, and the SDK could not use the answer. */
+/** The server answered, and the SDK could not use the answer, or `fetch` could not read its headers. */
 class AnswerUnusable extends Error {
   override readonly name = 'AnswerUnusable';
 }
@@ -349,6 +349,7 @@ export class ServerClient {
       end();
       if (own.signal.aborted) throw own.signal.reason;
       if (notHttp(err)) throw new AnswerNotHttp();
+      if (headersTooLarge(err)) throw new AnswerUnusable();
       throw endedBeforeAnswer(err) ? new AnswerCut() : err;
     }
     status = response.status;
@@ -628,6 +629,11 @@ function endedBeforeAnswer(err: unknown): boolean {
  *  alone: it carries no code. */
 function notHttp(err: unknown): boolean {
   return causeOf(err).name === 'HTTPParserError';
+}
+
+/** Whether the server's answer had headers larger than `fetch` reads. */
+function headersTooLarge(err: unknown): boolean {
+  return causeOf(err).code === 'UND_ERR_HEADERS_OVERFLOW';
 }
 
 /** Whether a body stopped because its connection ended, closed or reset, and not because its bytes could not be decoded. */

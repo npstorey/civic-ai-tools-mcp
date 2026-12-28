@@ -12,6 +12,12 @@ date, `## [0.1.0] — 2026-12-21`; `scripts/publish.mjs` checks that form.
 - The router moves to `@typedstandards/civic-typed-router` 0.14.0 (#24). The vendored civic inventory stays at version
   `2026-12-20.1`. What a person reads is the same, apart from the router's version in the provenance line.
 
+### Fixed
+
+- "The Socrata server could not be reached" is not said of a server whose answer had headers too large for this machine
+  to read (#25). The sentence says that the server answered and this machine rejected the answer, and whether the call
+  was sent.
+
 ## [0.2.0] — 2026-12-26
 
 ### Added
