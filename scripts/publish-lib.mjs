@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { main as portalList, sourceChanges } from './ckan-portals.mjs';
 
 /** The documents the package carries. */
 export const PACKAGE_DOCUMENTS = Object.freeze(['README.md', 'CHANGELOG.md', 'LICENSE', 'docs/privacy.md']);
@@ -125,6 +126,25 @@ export function changelogHeadingProblem(changelog, version, date) {
   const expected = expectedHeading(version, date);
   if (first === expected) return null;
   return `the first heading is "${first ?? '(none)'}", not "${expected}"`;
+}
+
+// ---- the list of CKAN portals
+
+/**
+ * Null when the portal list on disk is what scripts/ckan-portals.mjs gives for the commits it states, and no source file
+ * has changed on its branch since; otherwise why not. It reads the two source repositories from GitHub, and no portal.
+ */
+export async function portalListProblem(root, fetchImpl) {
+  const file = join(root, ...PACKAGE_PORTALS[0].split('/'));
+  try {
+    if ((await portalList(['--check', '--out', file], () => undefined, fetchImpl)) !== 0) {
+      return `${PACKAGE_PORTALS[0]} or its sidecar is not what scripts/ckan-portals.mjs gives for the commits it states: make it again with that script`;
+    }
+    const changes = await sourceChanges(JSON.parse(readFileSync(file, 'utf8')), fetchImpl);
+    return changes.length === 0 ? null : `${changes.join('; ')}: refresh the list with scripts/ckan-portals.mjs`;
+  } catch (e) {
+    return `${PACKAGE_PORTALS[0]} could not be compared with its sources: ${e.message}`;
+  }
 }
 
 // ---- the read-back
@@ -293,7 +313,7 @@ const lastLines = (s, n) => oneLine(String(s).split('\n').slice(-n).join('\n'));
  * line on `error`), 2 sent and not yet visible.
  */
 export async function runPublish(argv, deps) {
-  const { root, registry, sh, sleep, log, error, today } = deps;
+  const { root, registry, sh, sleep, log, error, sourceFetch, today } = deps;
   const step = (label) => log(`== ${label}`);
   try {
     if (argv.length === 0) throw new Stop('the arguments', `--merged <sha> is required. ${USAGE}`);
@@ -339,7 +359,8 @@ export async function runPublish(argv, deps) {
       }
     };
 
-    // The registry first, failing closed: the heading is checked only for a version the registry does not show.
+    // The registry first, failing closed: the heading and the portal list are checked only for a version the registry does
+    // not show.
     step(`the registry: ${name}@${version}`);
     const first = await read('the registry');
     const onNpmAtStart = versionOnRegistry(first, version);
@@ -351,6 +372,11 @@ export async function runPublish(argv, deps) {
       const problem = changelogHeadingProblem(readFileSync(join(root, 'CHANGELOG.md'), 'utf8'), version, date);
       if (problem) throw new Stop('the CHANGELOG heading', `CHANGELOG.md: ${problem}`);
       log(expectedHeading(version, date));
+
+      step('the portal list');
+      const listProblem = await portalListProblem(root, sourceFetch);
+      if (listProblem) throw new Stop('the portal list', listProblem);
+      log('what its script gives for the commits it states, and no source file has changed on its branch since');
     }
 
     if (!readbackOnly) {
@@ -465,7 +491,7 @@ export async function runPublish(argv, deps) {
       log(`${name}@${version} was already on npm; it reads back and runs.`);
       return 0;
     }
-    if (onNpmAtStart) throw new Stop('the registry', `${name}@${version} was on npm at the first read and is not now; its CHANGELOG heading was not checked, so it is not published`);
+    if (onNpmAtStart) throw new Stop('the registry', `${name}@${version} was on npm at the first read and is not now; its CHANGELOG heading and portal list were not checked, so it is not published`);
 
     const args = publishArgs(dryRun);
     step(`npm ${args.join(' ')}`);

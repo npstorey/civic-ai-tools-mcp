@@ -56,8 +56,12 @@ The workflow reads no secret: never add a `secrets.` reference. Run `npm ci` bef
 - **The list of CKAN portals is generated, from two stated commits.** `scripts/ckan-portals.mjs` writes
   `portals/ckan-portals.json` and its `.sha256` sidecar from the website's portal list, on the website's `main`, and the
   CKAN operator's list of hosts and map of portals, on that repository's `pin`; its `--check` compares them with the
-  commits the file states. Every release refreshes the list with the script, and with it the golden files, the count and
-  date in `README.md` and the tests, and the commit in `portals/ATTRIBUTION.txt`. Never edit the file by hand. The data
+  commits the file states. Every release refreshes the list with the script: `--check-sources` says whether a source file
+  has changed since those commits, and `--check-addresses` reads the portals' API addresses, once each, and writes
+  `scripts/ckan-api-addresses.json`, the ones that answered, the only ones the list carries in place of a portal's own. A
+  person runs that; the tests, CI and the server never contact a portal. With the list go the golden files, the count and
+  date in `README.md` and the tests, and the commit in `portals/ATTRIBUTION.txt`. `scripts/publish.mjs` refuses a release
+  whose list is not what the script gives, or whose source files have changed. Never edit either file by hand. The data
   is under CC BY 4.0: the attribution ships with the list.
 - **Network code lives only in `src/client.ts`.** It alone imports the MCP client package
   (`@modelcontextprotocol/client`) and makes requests, with one client for each of the two configured servers, Socrata's
