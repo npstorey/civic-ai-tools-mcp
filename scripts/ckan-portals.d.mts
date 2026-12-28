@@ -16,6 +16,8 @@ export interface Report {
   readonly cut: number;
   /** How many portals carry their API's address in place of their own. */
   readonly readdressed: number;
+  /** How many portals that state another address for their API keep their own, by reason. */
+  readonly keptOwn: Readonly<Record<string, number>>;
 }
 interface Origin {
   readonly repository: string;
@@ -36,5 +38,8 @@ export declare function portalsFrom(
   rows: unknown,
   hosts: ReadonlySet<string>,
   mapped?: ReadonlySet<string>,
-): { readonly portals: CarriedPortal[]; readonly report: Report };
+  answered?: ReadonlySet<string>,
+): { readonly portals: CarriedPortal[]; readonly report: Report; readonly candidates: string[] };
+/** One line for each source file that is not, on its branch now, the file the list states. */
+export declare function sourceChanges(stated: unknown, fetchImpl?: typeof fetch): Promise<string[]>;
 export declare function main(argv: readonly string[], log?: (line: string) => void, fetchImpl?: typeof fetch): Promise<number>;

@@ -38,6 +38,7 @@ export declare function versionOnRegistry(doc: RegistryDocument | null, version:
 export declare function localDate(d?: Date): string;
 export declare function expectedHeading(version: string, date: string): string;
 export declare function changelogHeadingProblem(changelog: string, version: string, date: string): string | null;
+export declare function portalListProblem(root: string, fetchImpl: typeof fetch): Promise<string | null>;
 export declare function isFullSha(s: unknown): boolean;
 export declare function readBackProblems(published: PublishedVersion, manifest: Manifest, localIntegrity: string | undefined): string[];
 export declare function waitDelays(totalSeconds?: number): number[];
@@ -71,6 +72,8 @@ export interface PublishDeps {
   readonly sleep: (seconds: number) => Promise<void>;
   readonly log: (line: string) => void;
   readonly error: (line: string) => void;
+  /** Reads the portal list's sources from GitHub. */
+  readonly sourceFetch: typeof fetch;
   /** Today's local date, YYYY-MM-DD. */
   readonly today: () => string;
 }
