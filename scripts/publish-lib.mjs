@@ -13,11 +13,11 @@ export const PACKAGE_DOCUMENTS = Object.freeze(['README.md', 'CHANGELOG.md', 'LI
 /** The inventory file and its `.sha256` sidecar, which the server reads at startup. */
 export const PACKAGE_INVENTORY = Object.freeze(['inventory/civic-inventory.json', 'inventory/civic-inventory.json.sha256']);
 
-/** The list of CKAN portals, its `.sha256` sidecar, and the notice of the registry it comes from. */
+/** The list of CKAN portals, its `.sha256` sidecar, and the attribution of the data it comes from. */
 export const PACKAGE_PORTALS = Object.freeze([
   'portals/ckan-portals.json',
   'portals/ckan-portals.json.sha256',
-  'portals/dataportals-registry-LICENSE.txt',
+  'portals/ATTRIBUTION.txt',
 ]);
 
 /** The modules under `src/` that the build turns into `dist/` files: every `.ts` file but a declaration file, as a
@@ -32,7 +32,8 @@ export function srcModules(root) {
 
 /**
  * The exact file list of the package's tarball: `package.json`; for each `src/` module, its `dist/` JavaScript and
- * declaration files; the inventory file and its sidecar; the list of CKAN portals, its sidecar and its notice; and the
+ * declaration files; the inventory file and its sidecar; the list of CKAN portals, its sidecar and its
+ * attribution; and the
  * four documents. Sorted.
  */
 export function expectedPackFiles(modules) {

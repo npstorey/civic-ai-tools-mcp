@@ -1,0 +1,31 @@
+Attribution for portals/ckan-portals.json
+
+The list is a changed selection of this data:
+
+  Title:    dataportals-registry: A global registry of open data portals and catalogs
+  Creator:  Dateno (Common Data Index), https://dateno.io
+  Source:   https://github.com/datenoio/dataportals-registry
+  Licence:  Creative Commons Attribution 4.0 International (CC BY 4.0),
+            https://creativecommons.org/licenses/by/4.0/
+
+It came through the portal list of the civic-ai-tools website, the file
+data/portals/ckan.json of https://github.com/npstorey/civic-ai-tools-website
+at commit dcae97bb39f909704eed8b3e33ce51d2452e3ab0.
+
+What was changed:
+
+  - Selected: the active CKAN portals that the operator of the CKAN server
+    allows. Rows without a usable name or owner, and repeated addresses, are
+    left out.
+  - Cut to five fields: name, address, country, level and owner.
+  - Cleaned: line breaks, invisible characters and double quotes in the text.
+  - Some addresses are replaced by the address of the portal's API.
+  - Reordered: the portals with the most datasets come first.
+
+scripts/ckan-portals.mjs of https://github.com/npstorey/civic-ai-tools-mcp
+makes these changes.
+
+The website's list also draws on dataportals.org
+(https://github.com/okfn/dataportals.org), whose data is under the Open Data
+Commons Public Domain Dedication and License v1.0 (ODC-PDDL-1.0),
+https://opendatacommons.org/licenses/pddl/

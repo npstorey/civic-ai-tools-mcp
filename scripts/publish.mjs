@@ -19,8 +19,9 @@
 //   - `npm whoami` fails;
 //   - `npm ci --ignore-scripts`, a clean build (dist/ and dist-test/ removed first) or the tests fail;
 //   - `npm pack --dry-run --json` does not list exactly the package's files: package.json, one dist/ .js and .d.ts
-//     per src/ module, the inventory file and its .sha256 sidecar, README.md, CHANGELOG.md, LICENSE and
-//     docs/privacy.md (expectedPackFiles in scripts/publish-lib.mjs; test/pack.test.ts holds the same list).
+//     per src/ module, the inventory file and its .sha256 sidecar, the list of CKAN portals, its .sha256 sidecar and
+//     its attribution, README.md, CHANGELOG.md, LICENSE and docs/privacy.md (expectedPackFiles in
+//     scripts/publish-lib.mjs; test/pack.test.ts holds the same list).
 //
 // Then it reads the registry again. A version already on npm is read back, never published again. Otherwise it runs
 // `npm publish` (`--dry-run` appended under --dry-run) with its output on this terminal, so npm handles its own login

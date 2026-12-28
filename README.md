@@ -95,13 +95,14 @@ A setting that is not the release's default is marked in the startup line on std
 
 ## CKAN portals
 
-- A call names its portal by address. `find_source` finds the address: it searches a list of 1,821 CKAN portals that
+- A call names its portal by address. `find_source` finds the address: it searches a list of 1,809 CKAN portals that
   this package carries, dated 2026-10-12, and sends nothing. Every portal on it was on the list of the CKAN server's
   operator when this release was made. A listed portal may not answer. With `--ckan-server`, the server at the address
   you set decides which portals it reads.
 - The list comes from the civic-ai-tools website's portal directory, which is built from two public registries:
-  datenoio/dataportals-registry (MIT licence; its notice is in this package) and dataportals.org (Open Data Commons
-  Public Domain Dedication and License).
+  datenoio/dataportals-registry (data by Dateno (Common Data Index), licensed CC BY 4.0) and dataportals.org (Open Data
+  Commons Public Domain Dedication and License). The list is a changed selection of that data; `portals/ATTRIBUTION.txt`
+  gives the credit and says what was changed.
 - The tool that runs SQL takes one SELECT or WITH statement, with no INSERT, UPDATE, DELETE, MERGE or INTO outside
   quotes. A call with any other SQL is not sent.
   A column or table named insert, update, delete, merge or into is written in double quotes.
