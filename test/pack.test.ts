@@ -1,5 +1,5 @@
 // AC10: the tarball lists exactly package.json, the built dist/ files (one .js and one .d.ts per src/ module), the
-// inventory file and the list of CKAN portals with their .sha256 sidecars, the notice of the registry the list comes
+// inventory file and the list of CKAN portals with their .sha256 sidecars, the attribution of the data the list comes
 // from, and the four documents. The publish script checks the pack with the same list function
 // (scripts/publish-lib.mjs).
 import { test } from 'node:test';
@@ -15,7 +15,7 @@ function packedFiles(): string[] {
   return (parsed[0]?.files ?? []).map((f) => f.path).sort();
 }
 
-test('AC10: npm pack lists exactly package.json, dist/ per src/ module, the inventory, the portal list, their sidecars, the notice and four documents', () => {
+test('AC10: npm pack lists exactly package.json, dist/ per src/ module, the inventory, the portal list, their sidecars, the attribution and four documents', () => {
   const expected = expectedPackFiles(srcModules(ROOT));
   const packed = packedFiles();
   assert.deepEqual(packListProblems(packed, expected), []);
@@ -26,9 +26,9 @@ test('AC10: npm pack lists exactly package.json, dist/ per src/ module, the inve
   }
 });
 
-test('portal search: npm pack lists the list of CKAN portals, its sidecar and the notice of the registry it comes from', () => {
+test('portal search: npm pack lists the list of CKAN portals, its sidecar and the attribution of its data', () => {
   const packed = packedFiles().filter((f) => f.startsWith('portals/'));
-  assert.deepEqual(packed, ['portals/ckan-portals.json', 'portals/ckan-portals.json.sha256', 'portals/dataportals-registry-LICENSE.txt']);
+  assert.deepEqual(packed, ['portals/ATTRIBUTION.txt', 'portals/ckan-portals.json', 'portals/ckan-portals.json.sha256']);
 });
 
 test('AC10: the list function names the modules from src/, and the problems name an extra and a missing file', () => {
@@ -45,9 +45,9 @@ test('AC10: the list function names the modules from src/, and the problems name
     'inventory/civic-inventory.json',
     'inventory/civic-inventory.json.sha256',
     'package.json',
+    'portals/ATTRIBUTION.txt',
     'portals/ckan-portals.json',
     'portals/ckan-portals.json.sha256',
-    'portals/dataportals-registry-LICENSE.txt',
   ]);
   assert.deepEqual(packListProblems([...expected, 'scripts/publish.mjs'].filter((f) => f !== 'LICENSE'), expected), [
     'files that should not ship: scripts/publish.mjs',

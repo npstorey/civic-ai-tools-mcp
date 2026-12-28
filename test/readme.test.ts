@@ -121,8 +121,9 @@ test('portal search docs: the README says how to find a portal and where the lis
   const { date, portals } = portalList();
   for (const sentence of [
     `- A call names its portal by address. \`find_source\` finds the address: it searches a list of ${portals.length.toLocaleString('en-US')} CKAN portals that this package carries, dated ${date}, and sends nothing. Every portal on it was on the list of the CKAN server's operator when this release was made. A listed portal may not answer. With \`--ckan-server\`, the server at the address you set decides which portals it reads.`,
-    "- The list comes from the civic-ai-tools website's portal directory, which is built from two public registries: datenoio/dataportals-registry (MIT licence; its notice is in this package) and dataportals.org (Open Data Commons Public Domain Dedication and License).",
+    "- The list comes from the civic-ai-tools website's portal directory, which is built from two public registries: datenoio/dataportals-registry (data by Dateno (Common Data Index), licensed CC BY 4.0) and dataportals.org (Open Data Commons Public Domain Dedication and License). The list is a changed selection of that data; `portals/ATTRIBUTION.txt` gives the credit and says what was changed.",
     "- `find_source`: searches the inventory's callable entries and returns up to ten, each with its alias and one line. Also searches the carried list of CKAN portals and returns up to five, each with its address. Contacts no source.",
+    '`find_source` and `describe_source` read only the inventory file and the portal list this package carries.',
   ]) assert.ok(text.includes(sentence), sentence);
   assert.doesNotMatch(text, /no list of CKAN portals/);
   const counts = [...text.matchAll(/([\d,]+) CKAN portals/g)].map((m) => Number(m[1]?.replaceAll(',', '')));

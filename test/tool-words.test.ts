@@ -87,6 +87,8 @@ test('portal search: find_source says that it also searches the carried list of 
     ),
     find,
   );
+  const describe = tools.find((t) => t.name === 'describe_source')?.description ?? '';
+  assert.ok(describe.endsWith(' Reads only the inventory file and the portal list this server carries, and contacts no source.'), describe);
 });
 
 test('P5 C3: find_source carries the directory sentence, and no other text names the directory', async () => {

@@ -27,7 +27,7 @@
     {
       "name": "describe_source",
       "title": "Describe a civic data source",
-      "description": "Describe one entry of the civic-ai-tools inventory by the alias find_source returned: its name, publisher, what it covers, freshness, place, where it runs, who receives a call's arguments and what each states about logging, and its tool names. Ends with the inventory's id, version and canonical hash and the router's version. Reads only the inventory file this server carries, and contacts no source.",
+      "description": "Describe one entry of the civic-ai-tools inventory by the alias find_source returned: its name, publisher, what it covers, freshness, place, where it runs, who receives a call's arguments and what each states about logging, and its tool names. Ends with the inventory's id, version and canonical hash and the router's version. Reads only the inventory file and the portal list this server carries, and contacts no source.",
       "inputSchema": {
         "type": "object",
         "properties": {
