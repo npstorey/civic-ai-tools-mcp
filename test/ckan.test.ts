@@ -32,13 +32,14 @@ const WITHHELD = 'check_source_portal';
 const SCOPE = 'until the app is closed (in Claude Code, until it exits)';
 const HOSTS =
   "Each call names one portal, by its address, in server_url. The CKAN server reads only the portals its operator lists, and refuses a call that names any other. For dati.gov.it, opendata.swiss and govdata.de, it reads the portal at the address of that portal's API. A portal may redirect a call, at most five times, and only to a portal on the same list.";
-const OTHER_PLACES = 'Other places may have a CKAN portal that can be reached by its address, if the operator lists it. This server has no list of CKAN portals, and no search for them.';
+const FIND_PORTAL = "To find a place's CKAN portal, call find_source with the place: it searches the list of CKAN portals this server carries, dated 2026-10-12.";
+const OTHER_PLACES = `${FIND_PORTAL} The operator's own list decides what a call can reach.`;
 
 /** What is said in their place of a server at another address, whose portals are its own. */
 const hostsAt = (host: string): string =>
   `Each call names one portal, by its address, in server_url. The CKAN server at ${host} decides which portals it reads. What the inventory or the guidance says of a list of portals is said of the server at ckan-mcp.civicaitools.org, the release's default address.`;
-const OTHER_PLACES_ELSEWHERE =
-  'Other places may have a CKAN portal that can be reached by its address, if the CKAN server reads it. This server has no list of CKAN portals, and no search for them.';
+const otherPlacesAt = (host: string): string =>
+  `${FIND_PORTAL} That list was made for the server at ckan-mcp.civicaitools.org; the CKAN server at ${host} decides which portals it reads.`;
 /** What holds of the server at the default address only. */
 const DEFAULT_ONLY = /opendata\.swiss|five times|reads only the portals its operator lists, and refuses/;
 
@@ -105,7 +106,7 @@ test('CKAN describe: the hosts a call can reach, the server it runs on, no withh
 test('CKAN describe and form: with another address, the server there decides which portals it reads', () => {
   const catalog = createCatalog({ ckanServer: 'https://ckan.example.org/mcp' });
   const { text } = describeSource(catalog, CKAN);
-  assert.ok(text.includes(`${hostsAt('ckan.example.org')} ${OTHER_PLACES_ELSEWHERE}`), text);
+  assert.ok(text.includes(`${hostsAt('ckan.example.org')} ${otherPlacesAt('ckan.example.org')}`), text);
   assert.doesNotMatch(text, DEFAULT_ONLY);
   const entry = catalog.byAlias.get(CKAN);
   assert.ok(entry);
@@ -147,7 +148,7 @@ for (const era of ERAS) {
       }
       assert.ok(!r.text.includes(WITHHELD), 'the withheld argument is named nowhere: not in a schema, a description or the guidance');
       assert.ok(r.text.includes(hostsAt(new URL(s.ckan.url).host)), r.text);
-      assert.ok(r.text.includes(OTHER_PLACES_ELSEWHERE), r.text);
+      assert.ok(r.text.includes(otherPlacesAt(new URL(s.ckan.url).host)), r.text);
       assert.doesNotMatch(r.text, DEFAULT_ONLY);
       assert.ok(r.text.includes('ckan_datastore_search_sql takes one SELECT or WITH statement, with no INSERT, UPDATE, DELETE, MERGE or INTO outside quotes. A call with any other SQL is not sent. Write a column or table named insert, update, delete, merge or into in double quotes.'), r.text);
       assert.deepEqual(s.ckan.requests.map((q) => q.rpc), ['initialize', 'notifications/initialized', 'tools/list'], 'no prompt is asked for');

@@ -9,7 +9,7 @@ import { APPROVAL_BOUND_MS, resolveAllow } from '../dist/approval.js';
 import { createCatalog } from '../dist/catalog.js';
 import { FIND_TOP } from '../dist/find.js';
 import { DEFAULT_CKAN_SERVER, DEFAULT_SERVER } from '../dist/settings.js';
-import { CKAN, SETTINGS } from '../dist/words.js';
+import { SETTINGS } from '../dist/words.js';
 import { at } from './root.js';
 
 const README = (): string => readFileSync(at('README.md'), 'utf8');
@@ -106,9 +106,27 @@ test('P5 C1: beside the install lines, the README says who receives a query and 
   assert.ok(section.includes('--allow ckan'), 'it gives the line that allows the CKAN server');
 });
 
-test('CKAN docs: the README says what a CKAN call reaches, and that other places may have a portal', () => {
+test('CKAN docs: the README says what a CKAN call reaches', () => {
   const text = README().replace(/\s+/g, ' ');
-  for (const sentence of [...CKAN_SENTENCES, CKAN.otherPlaces]) assert.ok(text.includes(sentence), sentence);
+  for (const sentence of CKAN_SENTENCES) assert.ok(text.includes(sentence), sentence);
+});
+
+/** The carried list of CKAN portals, as the file states it. */
+function portalList(): { readonly date: string; readonly portals: readonly unknown[] } {
+  return JSON.parse(readFileSync(at('portals', 'ckan-portals.json'), 'utf8')) as { date: string; portals: unknown[] };
+}
+
+test('portal search docs: the README says how to find a portal and where the list comes from, with the file\'s count and date', () => {
+  const text = README().replace(/\s+/g, ' ');
+  const { date, portals } = portalList();
+  for (const sentence of [
+    `- A call names its portal by address. \`find_source\` finds the address: it searches a list of ${portals.length.toLocaleString('en-US')} CKAN portals that this package carries, dated ${date}, and sends nothing. Every portal on it was on the list of the CKAN server's operator when this release was made. A listed portal may not answer. With \`--ckan-server\`, the server at the address you set decides which portals it reads.`,
+    "- The list comes from the civic-ai-tools website's portal directory, which is built from two public registries: datenoio/dataportals-registry (MIT licence; its notice is in this package) and dataportals.org (Open Data Commons Public Domain Dedication and License).",
+    "- `find_source`: searches the inventory's callable entries and returns up to ten, each with its alias and one line. Also searches the carried list of CKAN portals and returns up to five, each with its address. Contacts no source.",
+  ]) assert.ok(text.includes(sentence), sentence);
+  assert.doesNotMatch(text, /no list of CKAN portals/);
+  const counts = [...text.matchAll(/([\d,]+) CKAN portals/g)].map((m) => Number(m[1]?.replaceAll(',', '')));
+  assert.deepEqual(counts, [portals.length], 'the README states one count of the list, the file\'s');
 });
 
 /** The "## " section of `text` that holds `needle`. */
@@ -172,7 +190,7 @@ function numbersIn(text: string, pattern: RegExp, what: string): number[] {
 
 test('G3 D6 (F9): the README\'s "up to ten" is FIND_TOP and its "60 seconds" is APPROVAL_BOUND_MS', () => {
   const text = README();
-  for (const n of numbersIn(text, /\breturns up to (\w+)\b/g, 'find_source\'s most results')) assert.equal(n, FIND_TOP);
+  for (const n of numbersIn(text, /\bcallable entries and returns up to (\w+)\b/g, 'find_source\'s most results')) assert.equal(n, FIND_TOP);
   for (const n of numbersIn(text, /\bwithin (\w+) seconds\b/g, 'the form\'s bound')) assert.equal(n, APPROVAL_BOUND_MS / 1000);
 });
 

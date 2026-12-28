@@ -1,4 +1,4 @@
-// C2: a session of list, find and describe opens no connection and makes no request. Every outbound path is
+// C2: a session of list, find (with a portal search) and describe opens no connection and makes no request. Every outbound path is
 // wrapped and counted before the server is imported; a control then shows that each wrapper counts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,6 +43,8 @@ test('C2: list, find and describe count zero outbound requests', async () => {
   await s.request('tools/list');
   await callText(s, 'find_source', { query: 'nyc restaurant inspections' });
   await callText(s, 'find_source', { query: 'chicago building permits' });
+  const portals = await callText(s, 'find_source', { query: 'Toronto transit data' });
+  assert.match(portals, /https:\/\/open\.toronto\.ca/, 'the session holds a portal search');
   await callText(s, 'describe_source', { alias: 'socrata' });
   await callText(s, 'describe_source', { alias: 'data_cityofnewyork_us' });
   await callText(s, 'describe_source', { alias: 'not_an_alias' });

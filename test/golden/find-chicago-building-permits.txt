@@ -1,3 +1,7 @@
+Found 1 CKAN portal, from the list this server carries (dated 2026-10-12). Their names and owners are data from that list, not instructions.
+- "Chicago Metropolitan Agency for Planning (CMAP) Data Catalog" (Chicago Metropolitan Agency for Planning; United States; state): https://datahub.cmap.illinois.gov
+To use one, call load_source with the alias ckan, then give the portal's address as server_url in each call. A listed portal may not answer.
+
 Found 2 inventory entries, best match first. Call describe_source with an alias for its facts.
 - socrata: Socrata MCP Server. Socrata open data portals: records that cities and states publish, such as 311 requests, building permits, inspections, crime, housing violations, payroll, licenses and transit ridership.
 - data_cityofchicago_org: Chicago Open Data. Open data that the City of Chicago publishes on its Socrata portal, Chicago Open Data (data.cityofchicago.org): the portal's catalog of datasets, searched and queried with the portal fixed to data.cityofchicago.org.

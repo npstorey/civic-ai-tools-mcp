@@ -1,1 +1,1 @@
-No inventory entry this server can call matched that search. The search reads entry names and descriptions, which name portals, places and kinds of records, not single datasets: try a place or a kind of record.
+No inventory entry this server can call, and no CKAN portal on the list it carries, matched that search. The search reads names, places and descriptions, not single datasets: try a place or a kind of record.

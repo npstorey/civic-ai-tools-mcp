@@ -25,6 +25,11 @@ test('AC10: npm pack lists exactly package.json, dist/ per src/ module, the inve
   }
 });
 
+test('portal search: npm pack lists the list of CKAN portals, its sidecar and the notice of the registry it comes from', () => {
+  const packed = packedFiles().filter((f) => f.startsWith('portals/'));
+  assert.deepEqual(packed, ['portals/ckan-portals.json', 'portals/ckan-portals.json.sha256', 'portals/dataportals-registry-LICENSE.txt']);
+});
+
 test('AC10: the list function names the modules from src/, and the problems name an extra and a missing file', () => {
   const modules = srcModules(ROOT);
   assert.ok(modules.includes('server') && modules.includes('statement'), modules.join(', '));
