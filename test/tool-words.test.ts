@@ -78,6 +78,19 @@ test('P5 C3: every count the tool words state is derived from the vendored inven
   assert.deepEqual(stated.filter((s) => !allowed.has(s)), []);
 });
 
+test('portal search: find_source says that it also searches the carried list of CKAN portals, and contacts no source', async () => {
+  const { tools } = await read();
+  const find = tools.find((t) => t.name === 'find_source')?.description ?? '';
+  assert.ok(
+    find.includes(
+      'Returns up to 10 entries, best match first, each with its alias, name and one line. Also searches a list of CKAN portals this server carries, by name, owner and place, and returns up to 5, each with its address. Reads only the inventory file and the portal list this server carries, and contacts no source. ',
+    ),
+    find,
+  );
+  const describe = tools.find((t) => t.name === 'describe_source')?.description ?? '';
+  assert.ok(describe.endsWith(' Reads only the inventory file and the portal list this server carries, and contacts no source.'), describe);
+});
+
 test('P5 C3: find_source carries the directory sentence, and no other text names the directory', async () => {
   const { init, tools } = await read();
   const find = tools.find((t) => t.name === 'find_source');

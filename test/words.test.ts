@@ -11,6 +11,7 @@ import { FIND_TOP } from '../dist/find.js';
 import { ServerClient } from '../dist/client.js';
 import { composeGuidance } from '../dist/load.js';
 import { packFilterOf } from '../dist/pack-filter.js';
+import { PORTAL_TOP } from '../dist/portals.js';
 import { createRuntime } from '../dist/server.js';
 import { APPROVAL_FORM, APPROVAL_SCOPE, DESCRIBE_TOOL, DIRECTORY_NOT_REACHED, FIND_TOOL, LOAD, LOAD_TOOL, notCallable } from '../dist/words.js';
 import { at } from './root.js';
@@ -67,7 +68,7 @@ const sentences = (text: string): string[] => text.split(/(?<=[.;])\s+/).filter(
 test('C5: a sentence that names the directory holds no count and no inventory entries', () => {
   // The directory is a separate list, not in the inventory file: no number of it can be derived, and no sentence
   // may tie it to the inventory's entries.
-  const find = FIND_TOOL.description(createCatalog({}).counts, FIND_TOP);
+  const find = FIND_TOOL.description(createCatalog({}).counts, FIND_TOP, PORTAL_TOP);
   const named = [find, ...literals().map((l) => l.text)].flatMap(sentences).filter((x) => /director(y|ies)/i.test(x));
   assert.ok(named.length > 0, 'a sentence names the directory');
   assert.deepEqual(named.filter((x) => /\d|\bentr(y|ies)\b|\$\{/.test(x)), []);
@@ -84,7 +85,7 @@ test('C5: the tool words say "inventory" and give the counts derived from the fi
   const catalog = createCatalog({});
   assert.deepEqual(catalog.counts, { callable, packs, notReached });
 
-  const find = FIND_TOOL.description(catalog.counts, FIND_TOP);
+  const find = FIND_TOOL.description(catalog.counts, FIND_TOP, PORTAL_TOP);
   assert.match(find, /inventory/);
   assert.ok(find.includes(`${callable} inventory entries`), find);
   assert.ok(find.includes(`${packs} portal packs`), find);

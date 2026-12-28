@@ -1,9 +1,11 @@
 // D7: with the package's own inventory, the server checks at startup that the file's canonical hash is the one its
 // .sha256 sidecar states, and refuses to start, with one stderr line and nothing sent, when it is not. An inventory
-// file set with --inventory is not checked against the package's sidecar; it is marked instead (AC12).
+// file set with --inventory is not checked against the package's sidecar; it is marked instead (AC12). The list of CKAN
+// portals is checked the same way, by the sha256 of its bytes, with either inventory.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -17,10 +19,10 @@ interface Run {
   readonly stderr: string;
 }
 
-/** A copy of the package as it ships (dist/, package.json, the inventory and its sidecar), its dependencies linked. */
+/** A copy of the package as it ships (dist/, package.json, the inventory and the portal list with their sidecars), its dependencies linked. */
 function copyPackage(): string {
   const dir = mkdtempSync(path.join(tmpdir(), 'civic-ai-tools-mcp-pkg-'));
-  for (const part of ['dist', 'package.json', 'inventory']) cpSync(at(part), path.join(dir, part), { recursive: true });
+  for (const part of ['dist', 'package.json', 'inventory', 'portals']) cpSync(at(part), path.join(dir, part), { recursive: true });
   symlinkSync(at('node_modules'), path.join(dir, 'node_modules'));
   return dir;
 }
@@ -119,5 +121,47 @@ test('D7: an --inventory file of a person\'s own is not checked against the pack
     assert.match(r.stderr, MARK);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('portal list: an altered or unreadable list, or its sidecar, refuses to start, with one line that names the list and not the inventory', async () => {
+  const list = (dir: string) => path.join(dir, 'portals', 'ckan-portals.json');
+  const sidecar = (dir: string) => `${list(dir)}.sha256`;
+  const good = readFileSync(at('portals', 'ckan-portals.json'));
+  const hashOf = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
+  const NAME = 'portals/ckan-portals.json.sha256';
+  const LIST = 'The list of CKAN portals this package carries';
+  const END = 'The server did not start, and sent nothing.';
+  const mismatch = (hash: string, stated: string) => `${LIST} does not match its sidecar ${NAME}: its hash is ${hash}, and the sidecar states ${stated}. ${END}`;
+  const badAddress = JSON.stringify({ date: '2001-02-03', portals: [{ name: 'A', address: 'nowhere', country: 'Canada', level: 'local', owner: 'B' }] });
+  const cases: ReadonlyArray<readonly [string, (dir: string) => void, string | RegExp]> = [
+    ['a byte added', (dir) => writeFileSync(list(dir), Buffer.concat([good, Buffer.from('\n')])), mismatch(hashOf(Buffer.concat([good, Buffer.from('\n')])), hashOf(good))],
+    ['the sidecar emptied', (dir) => writeFileSync(sidecar(dir), ''), mismatch(hashOf(good), 'nothing')],
+    ['the sidecar removed', (dir) => unlinkSync(sidecar(dir)), `The sidecar ${NAME} of the list of CKAN portals this package carries could not be read (ENOENT). ${END}`],
+    ['the list removed', (dir) => unlinkSync(list(dir)), /^The list of CKAN portals this package carries could not be loaded: ENOENT/],
+    [
+      'an address that is none',
+      (dir) => {
+        writeFileSync(list(dir), badAddress);
+        writeFileSync(sidecar(dir), hashOf(badAddress));
+      },
+      `${LIST} could not be loaded: the address of portal 1 is not a plain http or https address`,
+    ],
+  ];
+  for (const [what, alter, message] of cases) {
+    const dir = copyPackage();
+    try {
+      alter(dir);
+      const r = await run(dir);
+      assert.equal(r.code, 2, `${what}: ${r.stderr}`);
+      assert.equal(r.stdout, '', what);
+      const line = r.stderr.replace(/\n$/, '').replace(/^civic-ai-tools-mcp: /, '');
+      if (typeof message === 'string') assert.equal(line, message, what);
+      else assert.match(line, message, what);
+      assert.ok(!line.includes('\n'), what);
+      assert.doesNotMatch(line, /inventory/i, what);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
 });

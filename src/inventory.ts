@@ -34,7 +34,7 @@ export function checkSidecar(hash: string, sidecar: string = SIDECAR_PATH): void
 }
 
 /** A sidecar's text, cut to one line and to the length of a hash, for the refusal's words. */
-function oneLine(text: string): string {
+export function oneLine(text: string): string {
   const line = text.replace(/\s+/g, ' ');
   return line.length > 64 ? `${line.slice(0, 64)}…` : line;
 }

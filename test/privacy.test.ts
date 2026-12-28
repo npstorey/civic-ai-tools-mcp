@@ -12,7 +12,7 @@ const read = (): string => readFileSync(at(DOC), 'utf8');
 /** Repository paths the document names: a backticked or linked path under a known top-level folder, or a root file. */
 function namedPaths(text: string): string[] {
   const found = new Set<string>();
-  const pattern = /(?:`|\]\(|\.\.\/)((?:src|test|docs|inventory|scripts|\.github)\/[\w./-]+|README\.md|CHANGELOG\.md|package\.json|LICENSE)(?=[`)#:])/g;
+  const pattern = /(?:`|\]\(|\.\.\/)((?:src|test|docs|inventory|portals|scripts|\.github)\/[\w./-]+|README\.md|CHANGELOG\.md|package\.json|LICENSE)(?=[`)#:])/g;
   for (const m of text.matchAll(pattern)) if (m[1] !== undefined) found.add(m[1]);
   return [...found];
 }
@@ -49,6 +49,12 @@ test('P5 C2: docs/privacy.md covers each tool, the approval, the client\'s name,
   assert.ok(text.includes(new URL(DEFAULT_CKAN_SERVER).host), 'it names the default CKAN server');
   assert.ok(text.includes('--ckan-server'), 'it names --ckan-server');
   assert.match(text, /reads only the portals its operator lists/, 'it says which portals the CKAN server reads');
+  assert.ok(
+    text.includes(
+      '- **`find_source` and `describe_source` send nothing.** They read two files the package carries: the inventory, and a list of CKAN portals. The words of a search are compared with those files on this machine',
+    ),
+    'it says which files a search reads, and where',
+  );
   assert.match(text, /at most five times, and only to a portal on the same list/, 'it says where a portal may redirect a call');
   assert.match(text, /The CKAN MCP server at another address decides which portals it reads/, 'it says that this holds at the default address only');
   assert.match(text, /its number among the requests to that server/, 'a request line\'s number is counted for each server');

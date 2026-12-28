@@ -12,6 +12,7 @@ import { endSessionOnExit, ServerClient } from './client.js';
 import { describeSource } from './describe.js';
 import { SidecarError } from './inventory.js';
 import { FIND_TOP, findSources } from './find.js';
+import { PORTAL_TOP, PortalListError } from './portals.js';
 import { loadSource, type LoadContext } from './load.js';
 import { byteSize, logConnection, logStartup, logTool } from './log.js';
 import { loadRouterBuild, pinnedRouter, type RouterBuild } from './router.js';
@@ -72,7 +73,7 @@ export function createServer(runtime: Runtime, connection: number): McpServer {
     'find_source',
     {
       title: FIND_TOOL.title,
-      description: FIND_TOOL.description(catalog.counts, FIND_TOP),
+      description: FIND_TOOL.description(catalog.counts, FIND_TOP, PORTAL_TOP),
       inputSchema: fromJsonSchema<{ query: string }>({
         type: 'object',
         properties: { query: { type: 'string', description: FIND_TOOL.query } },
@@ -83,7 +84,7 @@ export function createServer(runtime: Runtime, connection: number): McpServer {
     },
     (args) => {
       const out = findSources(catalog, args.query);
-      logTool('find_source', { connection, argBytes: byteSize(args), hits: out.hits, resultBytes: byteSize(out.text) });
+      logTool('find_source', { connection, argBytes: byteSize(args), hits: out.hits, portals: out.portals, resultBytes: byteSize(out.text) });
       return text(out.text);
     },
   );
@@ -146,7 +147,7 @@ export function createServer(runtime: Runtime, connection: number): McpServer {
   return server;
 }
 
-/** The stdio entry: read the settings, load the router build and the inventory, write the startup line, serve. */
+/** The stdio entry: read the settings, load the router build, the inventory and the portal list, write the startup line, serve. */
 export async function main(argv: readonly string[]): Promise<void> {
   let settings: Settings;
   let build: RouterBuild;
@@ -169,8 +170,8 @@ export async function main(argv: readonly string[]): Promise<void> {
   try {
     catalog = createCatalog(settings, build);
   } catch (err) {
-    const message =
-      err instanceof SettingsError || err instanceof SidecarError ? err.message : SETTINGS.inventoryFailed(err instanceof Error ? err.message : String(err));
+    const own = err instanceof SettingsError || err instanceof SidecarError || err instanceof PortalListError;
+    const message = own ? err.message : SETTINGS.inventoryFailed(err instanceof Error ? err.message : String(err));
     process.stderr.write(`${message}\n`);
     process.exitCode = 2;
     return;

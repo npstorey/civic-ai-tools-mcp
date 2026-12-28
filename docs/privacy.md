@@ -43,8 +43,9 @@ What holds for both:
 
 - **Starting the server sends nothing.** The connection to each server opens at the first call that needs it, never
   at startup (`src/server.ts`, `src/client.ts`).
-- **`find_source` and `describe_source` send nothing.** They read the inventory file the package carries
-  (`src/find.ts`, `src/describe.ts`). `test/outbound.test.ts` counts zero outbound requests across a session of them.
+- **`find_source` and `describe_source` send nothing.** They read two files the package carries: the inventory, and a
+  list of CKAN portals. The words of a search are compared with those files on this machine (`src/find.ts`,
+  `src/portals.ts`, `src/describe.ts`). `test/outbound.test.ts` counts zero outbound requests across a session of them.
 - **`load_source` sends nothing before an approval.** The approval is either your answer on the form (Accept) or an
   `--allow` line in this server's arguments in your MCP configuration (`src/approval.ts`). A decline, a closed form,
   or no answer within 60 seconds sends nothing. `test/load.test.ts` records zero requests in each of those cases.

@@ -56,11 +56,14 @@ function receiversLine(entry: CivicManifestEntry, kind: ServerKind): string {
   return DESCRIBE_RESULT.receivers(hosting.logging.map((p) => receiverLine(entry, p, kind)));
 }
 
-/** Which portals a CKAN call can reach, and that other places may have one: two sentences. The operator's list and what
+/** Which portals a CKAN call can reach, and how to find a place's portal: two texts. The operator's list and what
  *  the server does with it are known of the server at the release's default address only. */
 export function ckanPortals(catalog: Catalog): readonly [hosts: string, otherPlaces: string] {
-  if (catalog.provenance.ckanServerIsDefault) return [CKAN.hosts, CKAN.otherPlaces];
-  return [CKAN.hostsElsewhere(catalog.ckanServer.host, new URL(DEFAULT_CKAN_SERVER).host), CKAN.otherPlacesElsewhere];
+  const { date } = catalog.portals;
+  if (catalog.provenance.ckanServerIsDefault) return [CKAN.hosts, CKAN.otherPlaces(date)];
+  const { host } = catalog.ckanServer;
+  const defaultHost = new URL(DEFAULT_CKAN_SERVER).host;
+  return [CKAN.hostsElsewhere(host, defaultHost), CKAN.otherPlacesElsewhere(date, host, defaultHost)];
 }
 
 export function describeSource(catalog: Catalog, alias: string): DescribeOutcome {
