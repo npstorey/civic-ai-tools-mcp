@@ -5,6 +5,13 @@ All notable changes to this package are recorded here. The format follows
 [Semantic Versioning](https://semver.org/). A release's heading is the version in square brackets, an em dash and the
 date, `## [0.1.0] — 2026-12-21`; `scripts/publish.mjs` checks that form.
 
+## [Unreleased]
+
+### Changed
+
+- The router moves to `@typedstandards/civic-typed-router` 0.14.0 (#24). The vendored civic inventory stays at version
+  `2026-12-20.1`. What a person reads is the same, apart from the router's version in the provenance line.
+
 ## [0.2.0] — 2026-12-26
 
 ### Added
