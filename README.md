@@ -53,9 +53,9 @@ every project.
 
 ### Who receives a query
 
-- **Nothing is sent before an approval.** `find_source` and `describe_source` read only the inventory file this
-  package carries. `load_source` sends nothing until you accept its form, or until an `--allow` line in this server's
-  arguments allows the source. A decline, a closed form or no answer within 60 seconds sends nothing.
+- **Nothing is sent before an approval.** `find_source` and `describe_source` read only the inventory file and the
+  portal list this package carries. `load_source` sends nothing until you accept its form, or until an `--allow` line in
+  this server's arguments allows the source. A decline, a closed form or no answer within 60 seconds sends nothing.
 - **After an approval of a Socrata source,** a query goes to the Socrata MCP server at `socrata-mcp.civicaitools.org`
   (the default address), which sends it on to the Socrata portal the query names; a portal pack's queries go only to its
   one portal.

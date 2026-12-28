@@ -1,6 +1,7 @@
 // find_source: the search over the carried list of CKAN portals (src/portals.ts), then the router's search over the
 // callable entries. Each entry's line is its description's first sentence, read by the one `firstSentence` the approval
 // form uses (src/approval.ts). Both searches run on this machine, and nothing is sent.
+import type { CivicManifestEntry } from '@typedstandards/civic-typed-router';
 import { firstSentence } from './approval.js';
 import type { Catalog } from './catalog.js';
 import { searchPortals } from './portals.js';
@@ -17,11 +18,8 @@ export interface FindOutcome {
   readonly portals: number;
 }
 
-/** The result's portal part, and how many portals it lists. A portal is reached through the CKAN entry, so an inventory
- *  of a person's own that has none this server can call gives no portal. */
-function portalPart(catalog: Catalog, query: string): { readonly text: string; readonly count: number } | undefined {
-  const ckan = catalog.loaded.callable.find((e) => e.sourceId === catalog.router.CKAN_SERVER_SOURCE_ID);
-  if (ckan === undefined) return undefined;
+/** The result's portal part, and how many portals it lists. */
+function portalPart(catalog: Catalog, ckan: CivicManifestEntry, query: string): { readonly text: string; readonly count: number } | undefined {
   const { date } = catalog.portals;
   const { portals, total } = searchPortals(catalog.portals, query);
   if (portals.length === 0) return undefined;
@@ -44,7 +42,11 @@ export function findSources(catalog: Catalog, query: string): FindOutcome {
     const entry = catalog.byAlias.get(hit.alias);
     return entry === undefined ? [] : [FIND_RESULT.line(entry.alias, entry.displayName, firstSentence(entry.description))];
   });
-  const portals = portalPart(catalog, query);
+  // A portal is reached through the CKAN entry: with an inventory of a person's own that has none this server can call,
+  // the list is not searched.
+  const ckan = catalog.loaded.callable.find((e) => e.sourceId === catalog.router.CKAN_SERVER_SOURCE_ID);
+  const portals = ckan === undefined ? undefined : portalPart(catalog, ckan, query);
+  const none = ckan === undefined ? FIND_RESULT.noneInInventory : FIND_RESULT.none;
   const parts = [...(portals === undefined ? [] : [portals.text]), ...(lines.length === 0 ? [] : [FIND_RESULT.found(lines)])];
-  return { text: parts.length === 0 ? FIND_RESULT.none : parts.join('\n\n'), hits: lines.length, portals: portals?.count ?? 0 };
+  return { text: parts.length === 0 ? none : parts.join('\n\n'), hits: lines.length, portals: portals?.count ?? 0 };
 }
