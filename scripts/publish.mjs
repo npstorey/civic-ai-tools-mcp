@@ -16,6 +16,9 @@
 //   - for a version not yet on npm, CHANGELOG.md's first `## ` heading is not `## [<version>] — <today>`: the version
 //     in square brackets, a space, an em dash (U+2014), a space, and today's local date as YYYY-MM-DD, for example
 //     `## [0.1.0] — 2026-12-21`. A version already on npm is exempt: it is read back, never published again;
+//   - for a version not yet on npm, the list of CKAN portals is not what scripts/ckan-portals.mjs gives for the commits
+//     it states, or one of its source files has changed on its branch since the stated commit. The source repositories
+//     are read from GitHub; no portal is contacted;
 //   - `npm whoami` fails;
 //   - `npm ci --ignore-scripts`, a clean build (dist/ and dist-test/ removed first) or the tests fail;
 //   - `npm pack --dry-run --json` does not list exactly the package's files: package.json, one dist/ .js and .d.ts
@@ -31,8 +34,9 @@
 //
 // If the wait ends first, the package was sent and is not yet visible: it exits 2 and says to re-run with
 // --readback-only, never to publish again. If `npm publish` fails, it says the publish may still have landed and to
-// re-run: the script reads the registry first. --readback-only publishes nothing and checks no CHANGELOG: it checks
-// the tree and HEAD, reads the registry, installs and builds (for the local pack's integrity), and reads back.
+// re-run: the script reads the registry first. --readback-only publishes nothing and checks no CHANGELOG or
+// portal list: it checks the tree and HEAD, reads the registry, installs and builds (for the local pack's integrity),
+// and reads back.
 //
 // Last, it installs the published package (under --dry-run, the local pack) in a clean temporary directory and runs
 // it there with an empty environment but PATH, and HOME set to that directory: an MCP `initialize` and `tools/list`
@@ -63,6 +67,7 @@ const code = await runPublish(process.argv.slice(2), {
   sleep: (s) => new Promise((r) => setTimeout(r, s * 1000)),
   log: (line) => console.log(line),
   error: (line) => console.error(line),
+  sourceFetch: fetch,
   today: () => localDate(),
 });
 process.exit(code);

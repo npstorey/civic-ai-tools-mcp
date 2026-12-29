@@ -1,0 +1,32 @@
+{
+  "note": "Written by scripts/ckan-portals.mjs --check-addresses. Never edited by hand. The portals' API addresses at which a CKAN API answered on the date.",
+  "date": "2026-12-28",
+  "answered": [
+    "https://admin.opendata.dk",
+    "https://aidata.nchu.edu.tw/smarter",
+    "https://api.neso.energy",
+    "https://catalog.city.utsunomiya.tochigi.jp",
+    "https://catalog.data.metro.tokyo.lg.jp",
+    "https://ckan.healthdata.nl",
+    "https://ckan.scoda.co.za",
+    "https://dadesobertes.valls.cat",
+    "https://data-api.ssen.co.uk",
+    "https://data.gov.hk/en-data",
+    "https://data.mhesi.go.th",
+    "https://data.overheid.nl/data",
+    "https://data.sa.gov.au/data",
+    "https://data.sanjoseca.gov",
+    "https://data.tampere.fi/data",
+    "https://datos.comunidad.madrid",
+    "https://datosabiertos-back.aguasdealicante.es",
+    "https://datosabiertossalamanca.es",
+    "https://mldata.opendata.ai",
+    "https://montilla-opendata.e-admin.es",
+    "https://opendata-ajuntament.barcelona.cat/data",
+    "https://opendata.gia.gov.ly/dashboard",
+    "https://opendata.nicecotedazur.org/data",
+    "https://prd.ckan-normandie.data4citizen.com",
+    "https://www.data.gov.ma/data",
+    "https://www.daten-bw.de/ckan"
+  ]
+}

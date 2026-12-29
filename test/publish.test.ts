@@ -28,6 +28,8 @@ import {
   type PublishDeps,
   type ShResult,
 } from '../scripts/publish-lib.mjs';
+import { main as portalList } from '../scripts/ckan-portals.mjs';
+import { githubStub } from './github.js';
 import { at, ROOT } from './root.js';
 
 const NAME = 'civic-ai-tools-mcp';
@@ -84,13 +86,30 @@ const git = (cwd: string, ...args: string[]) => {
   return r.stdout.trim();
 };
 
+const [WEBSITE_COMMIT, OPERATOR_COMMIT, LATER_COMMIT] = ['a'.repeat(40), 'b'.repeat(40), 'c'.repeat(40)];
+const ON_BRANCH = { [`npstorey/civic-ai-tools-website main ${WEBSITE_COMMIT}`]: 'behind', [`npstorey/ckan-mcp-server pin ${OPERATOR_COMMIT}`]: 'identical' };
+/** GitHub, with both branches moved on since the commits the list states, and the source files the same. */
+const github = (files: Readonly<Record<string, string>> = {}) => githubStub(ON_BRANCH, { heads: { main: LATER_COMMIT, pin: LATER_COMMIT }, files });
+
+/** The portal list that its script makes from the stub's files. */
+const LIST = await (async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'publish-list-'));
+  const file = path.join(dir, 'list.json');
+  try {
+    await portalList(['--website-commit', WEBSITE_COMMIT, '--operator-commit', OPERATOR_COMMIT, '--out', file], () => undefined, github().fetchImpl);
+    return { text: readFileSync(file, 'utf8'), sidecar: readFileSync(`${file}.sha256`, 'utf8') };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+})();
+
 interface Repo {
   readonly root: string;
   readonly head: string;
   readonly first: string;
 }
 
-function makeRepo(changelogHeading = expectedHeading(VERSION, TODAY)): Repo {
+function makeRepo(changelogHeading = expectedHeading(VERSION, TODAY), list = LIST.text): Repo {
   const root = mkdtempSync(path.join(tmpdir(), 'publish-repo-'));
   git(root, 'init', '-q');
   git(root, 'config', 'user.name', 'Test');
@@ -100,6 +119,9 @@ function makeRepo(changelogHeading = expectedHeading(VERSION, TODAY)): Repo {
   writeFileSync(path.join(root, '.gitignore'), 'dist/\ndist-test/\nnode_modules/\n');
   writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: NAME, version: VERSION, bin: realPkg.bin, dependencies: realPkg.dependencies }, null, 2));
   writeFileSync(path.join(root, 'CHANGELOG.md'), '# Changelog\n');
+  mkdirSync(path.join(root, 'portals'));
+  writeFileSync(path.join(root, 'portals', 'ckan-portals.json'), list);
+  writeFileSync(path.join(root, 'portals', 'ckan-portals.json.sha256'), LIST.sidecar);
   git(root, 'add', '.');
   git(root, 'commit', '-q', '-m', 'first');
   const first = git(root, 'rev-parse', 'HEAD');
@@ -132,13 +154,15 @@ interface Run {
   readonly err: string[];
   readonly npm: NpmCall[];
   readonly registry: RegistryRequest[];
+  /** The requests for the portal list's sources. */
+  readonly sources: string[];
 }
 
 const ok = (out = ''): ShResult => ({ code: 0, out, err: '' });
 
 /** Runs the script's lib against `registry` in `repo`, with npm answered by `answers`. `npm install` places a link to
  *  this repository's built package, so the smoke run starts the real server. */
-async function runIn(repo: Repo, argv: string[], answers: NpmAnswers, registry: Registry): Promise<Run> {
+async function runIn(repo: Repo, argv: string[], answers: NpmAnswers, registry: Registry, sources = github()): Promise<Run> {
   const out: string[] = [];
   const err: string[] = [];
   const npm: NpmCall[] = [];
@@ -190,9 +214,10 @@ async function runIn(repo: Repo, argv: string[], answers: NpmAnswers, registry: 
     sleep: async () => undefined,
     log: (l) => out.push(l),
     error: (l) => err.push(l),
+    sourceFetch: sources.fetchImpl,
     today: () => TODAY,
   });
-  return { code, out, err, npm, registry: registry.requests };
+  return { code, out, err, npm, registry: registry.requests, sources: sources.urls };
 }
 
 async function scenario(
@@ -200,11 +225,12 @@ async function scenario(
   argv: (repo: Repo) => string[],
   answers: NpmAnswers = {},
   heading?: string,
+  { list, sources }: { readonly list?: string; readonly sources?: ReturnType<typeof github> } = {},
 ): Promise<Run & { readonly repo: Repo }> {
-  const repo = makeRepo(heading);
+  const repo = makeRepo(heading, list);
   const registry = await startRegistry(answer);
   try {
-    return { ...(await runIn(repo, argv(repo), answers, registry)), repo };
+    return { ...(await runIn(repo, argv(repo), answers, registry, sources)), repo };
   } finally {
     await registry.close();
     rmSync(repo.root, { recursive: true, force: true });
@@ -352,6 +378,48 @@ test('publish: for a version not on npm, a CHANGELOG heading that is not today\'
     const r = await scenario(() => notFound, (repo) => ['--merged', repo.head], {}, heading);
     assertStopped(r, 'the CHANGELOG heading', /the first heading is/);
     assert.deepEqual(r.npm, [], 'npm whoami is not reached');
+  }
+});
+
+// ---- the list of CKAN portals
+
+test('publish: a portal list that is not what its script gives for the commits it states stops the run', async () => {
+  const edited = LIST.text.replace('Example City', 'Example Town');
+  assert.notEqual(edited, LIST.text);
+  for (const mode of [[], ['--dry-run']]) {
+    const r = await scenario(() => notFound, (repo) => ['--merged', repo.head, ...mode], {}, undefined, { list: edited });
+    assertStopped(r, 'the portal list', /portals\/ckan-portals\.json or its sidecar is not what scripts\/ckan-portals\.mjs gives for the commits it states/);
+    assert.deepEqual(r.npm, [], 'npm whoami is not reached');
+  }
+});
+
+test('publish: a source file of the portal list that has changed on its branch since the stated commit stops the run', async () => {
+  for (const [file, branch, commit] of [
+    ['data/portals/ckan.json', 'main', WEBSITE_COMMIT],
+    ['scripts/allowed-domains.txt', 'pin', OPERATOR_COMMIT],
+    ['src/portals.json', 'pin', OPERATOR_COMMIT],
+  ] as const) {
+    const r = await scenario(() => notFound, (repo) => ['--merged', repo.head], {}, undefined, { sources: github({ [`${LATER_COMMIT}/${file}`]: 'changed' }) });
+    assertStopped(r, 'the portal list', new RegExp(`${file} has CHANGED on ${branch} of \\S+ since ${commit}.*: refresh the list`));
+    assert.deepEqual(r.npm, [], 'npm whoami is not reached');
+  }
+});
+
+test('publish: portal list sources that cannot be read stop the run', async () => {
+  const r = await scenario(() => notFound, (repo) => ['--merged', repo.head], {}, undefined, { sources: githubStub({}) });
+  assertStopped(r, 'the portal list', /could not be compared with its sources/);
+  assert.deepEqual(r.npm, []);
+});
+
+test('publish: the portal list is compared with its sources only for a version that is not on npm', async () => {
+  const published = await scenario(() => notFound, (repo) => ['--merged', repo.head, '--dry-run']);
+  assert.equal(published.code, 0, published.err.join(' | '));
+  assert.ok(published.sources.length > 0);
+  assert.match(published.out.join('\n'), /no source file has changed on its branch since/);
+  for (const mode of [[], ['--readback-only']]) {
+    const r = await scenario(() => documentWith(VERSION), (repo) => ['--merged', repo.head, ...mode], {}, undefined, { list: 'x' });
+    assert.equal(r.code, 0, r.err.join(' | '));
+    assert.deepEqual(r.sources, []);
   }
 });
 

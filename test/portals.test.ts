@@ -165,7 +165,7 @@ test('portals: at most five are returned, with the number that matched', () => {
 
 test('portals: searches over the carried list', () => {
   const first: ReadonlyArray<readonly [string, string]> = [
-    ['air quality in Helsinki', 'https://hri.fi/data'],
+    ['air quality in Helsinki', 'https://hri.fi'],
     ['San Antonio', 'https://data.sanantonio.gov'],
     ['transport Queensland', 'https://data.qld.gov.au'],
     ['Canada open data', 'https://open.canada.ca'],
@@ -174,7 +174,7 @@ test('portals: searches over the carried list', () => {
     ['climate change in Toronto', 'https://open.toronto.ca'],
     // The place comes before the subject.
     ['Houston health promotion', 'https://data.houstontx.gov'],
-    ['Helsinki higher education', 'https://hri.fi/data'],
+    ['Helsinki higher education', 'https://hri.fi'],
     ['Milwaukee bank branches', 'https://data.milwaukee.gov'],
     ['Athens observatory', 'https://opendata.cityofathens.gr/'],
     ['Dublin live births', 'https://data.smartdublin.ie'],
